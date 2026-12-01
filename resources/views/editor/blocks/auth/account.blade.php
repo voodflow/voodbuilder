@@ -9,7 +9,7 @@
     $buttonClass = 'inline-flex h-10 items-center justify-center rounded-full px-5 text-sm font-medium transition-colors';
 @endphp
 
-<section class="mx-auto w-full max-w-md">
+<section class="mx-auto w-full max-w-md py-20">
     <div class="rounded-2xl border border-vp-divider bg-vp-bg-elv p-6">
         @if ($preview)
             <span

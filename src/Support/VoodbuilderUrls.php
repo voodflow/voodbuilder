@@ -47,6 +47,19 @@ final class VoodbuilderUrls
             return self::home($page->locale);
         }
 
+        $authRoute = self::authScreenRoute($page->slug);
+
+        if ($authRoute !== null) {
+            // `/login` is a single fixed route for every language, so the query is
+            // the only thing that tells the page (and its editor) which language was
+            // asked for: without it, the record for `en` opens the `it` page.
+            $url = route($authRoute);
+
+            return SitePageResolver::localizationEnabled()
+                ? SiteLanguageSwitcher::appendLocaleQuery($url, (string) $page->locale)
+                : $url;
+        }
+
         if ($page->is_dynamic && filled($page->dynamic_channel)) {
             $preview = app(DynamicPageRegistry::class)
                 ->get((string) $page->dynamic_channel)
@@ -110,5 +123,28 @@ final class VoodbuilderUrls
         }
 
         return route('voodbuilder.search.suggest', $query);
+    }
+
+    /**
+     * Route serving a page whose slug is configured as an auth screen.
+     *
+     * Those pages are not served by the page route: `login` and `register` are
+     * reserved, and `AuthController` renders the page the config points at. Their
+     * URL therefore cannot carry a path segment of its own, and in a multilingual
+     * site every language shares it.
+     */
+    private static function authScreenRoute(string $slug): ?string
+    {
+        if ($slug === '') {
+            return null;
+        }
+
+        foreach (['login', 'register'] as $route) {
+            if ((string) config('voodbuilder.auth.pages.' . $route) === $slug && Route::has($route)) {
+                return $route;
+            }
+        }
+
+        return null;
     }
 }

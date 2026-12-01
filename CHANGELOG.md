@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.22.0] - 2026-12-01
+
+### Added
+
+- Auth pages are linkable per language. `/login` and `/register` are one fixed route for every locale, so `SitePage::getUrl()` and `editorUrl()` now append `?locale=` for the record's own language. Before, the page stored for `en` resolved to the same URL as the `it` one: opening "Apri editor visuale" from the English record edited the Italian page, and the two records were indistinguishable in the CMS as well.
+
+### Fixed
+
+- The toggles of the auth blocks are live in the canvas: turning "link to the registration"/"link to the login" off hides it in the editor exactly as it does on the published page, instead of leaving it on screen until publish.
+- A toggle set to "no" no longer loses its own control. The SSO switch used to disappear together with the SSO button (the marker lived inside the same condition), so setting it to "no" was a one-way trip: the inspector had nothing left to switch back. The marker now stays in the canvas while the button follows the value.
+- The login and registration blocks reserve their own vertical space (`py-20`), in the canvas and on the published page. A published page replaces the block node with the rendered form, so padding the block in the editor never survived the first visit: the canvas showed it, the live page did not. The packaged auth views (`pages/auth/login`, `pages/auth/register`) and the account block carry the same spacing, so the fallback used when the builder page is unpublished looks identical.
+
 ## [1.21.1] - 2026-12-01
 
 ### Fixed

@@ -12,14 +12,15 @@
 
     // The button belongs to the companion package that owns the provider: without
     // its view there is nothing to render, and the block stays a plain form.
-    $sso = $config['show_sso'] && view()->exists('filament-sso::frontend-login-button');
+    $ssoAvailable = view()->exists('filament-sso::frontend-login-button');
+    $showSso = $config['show_sso'] && $ssoAvailable;
 
     $inputClass = 'w-full rounded-lg border border-vp-divider bg-vp-bg px-3 py-2 text-vp-text-1 outline-none focus:border-vp-brand-1';
     $labelClass = 'mb-1 block text-sm font-medium text-vp-text-1';
     $buttonClass = 'inline-flex h-10 w-full items-center justify-center rounded-full bg-vp-brand-3 px-5 text-sm font-medium text-white transition-colors hover:bg-vp-brand-2';
 @endphp
 
-<section class="mx-auto w-full max-w-md">
+<section class="mx-auto w-full max-w-md py-20">
     <div class="rounded-2xl border border-vp-divider bg-vp-bg-elv p-6 sm:p-8">
         @if ($preview)
             {{-- Editor-only markers: a dynamic block reads its settings from here, and
@@ -30,7 +31,10 @@
                 data-vb-field-type="text"
                 data-vb-field-label="{{ __('voodbuilder::pro.editor.blocks.auth_redirect') }}"
             >{{ $config['redirect'] }}</span>
-            @if ($sso)
+            @if ($ssoAvailable)
+                {{-- The marker is the only handle on this setting: it stays in the
+                     canvas even when the value is "no", otherwise hiding the button
+                     would also hide the switch that brings it back. --}}
                 <span
                     class="sr-only"
                     data-vb-field="show_sso"
@@ -135,7 +139,7 @@
                 >{{ __('voodbuilder::auth.login') }}</button>
             </form>
 
-            @if ($sso)
+            @if ($showSso)
                 @if ($preview)
                     {{-- Static mirror of the companion button: the canvas shows the shape,
                          the published page runs the real include below. --}}
@@ -163,7 +167,7 @@
             @endif
         @endif
 
-        @if ($registerAvailable && ($preview || $config['show_register']))
+        @if ($registerAvailable && $config['show_register'])
             <p class="mt-6 text-center text-sm text-vp-text-2">
                 {{ __('voodbuilder::auth.no_account') }}
                 <a

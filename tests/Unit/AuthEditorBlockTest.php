@@ -75,6 +75,27 @@ final class AuthEditorBlockTest extends TestCase
     }
 
     #[Test]
+    public function the_auth_forms_reserve_their_vertical_space_in_both_renderings(): void
+    {
+        // A published page replaces the block node with the Blade markup, so a
+        // padding the author adds to the canvas never survives: the block has to
+        // carry the spacing itself, in the preview and in the working form.
+        foreach ([LoginBlock::class, RegisterBlock::class] as $block) {
+            $this->assertMatchesRegularExpression(
+                '/<section[^>]*class="[^"]*\bpy-20\b/',
+                $block::toPreviewHtml([], []),
+                $block . ': the canvas has no vertical space',
+            );
+
+            $this->assertMatchesRegularExpression(
+                '/<section[^>]*class="[^"]*\bpy-20\b/',
+                $block::toHtml([], []),
+                $block . ': the published form has no vertical space',
+            );
+        }
+    }
+
+    #[Test]
     public function the_title_falls_back_to_the_language_file(): void
     {
         $this->assertStringContainsString(
@@ -148,6 +169,79 @@ final class AuthEditorBlockTest extends TestCase
         $this->assertStringContainsString(__('voodbuilder::blocks.auth.preview_name'), $html);
         $this->assertStringNotContainsString('Admin Reale', $html);
         $this->assertStringNotContainsString('admin@example.com', $html);
+    }
+
+    #[Test]
+    public function a_disabled_register_link_disappears_from_the_canvas_too(): void
+    {
+        $html = LoginBlock::toPreviewHtml(['show_register' => false], []);
+
+        $this->assertStringNotContainsString(__('voodbuilder::auth.create_account'), $html);
+        // The toggle itself stays reachable, or the author could not turn it back on.
+        $this->assertStringContainsString('data-vb-field="show_register"', $html);
+    }
+
+    #[Test]
+    public function a_disabled_login_link_disappears_from_the_canvas_too(): void
+    {
+        $html = RegisterBlock::toPreviewHtml(['show_login' => false], []);
+
+        $this->assertStringNotContainsString(__('voodbuilder::auth.already_have_account'), $html);
+        $this->assertStringContainsString('data-vb-field="show_login"', $html);
+    }
+
+    #[Test]
+    public function the_sso_button_follows_its_toggle_and_keeps_its_switch(): void
+    {
+        $this->fakeSsoButton();
+
+        $hidden = LoginBlock::toPreviewHtml(['show_sso' => false], []);
+
+        $this->assertStringNotContainsString(__('filament-sso::filament-sso.login'), $hidden);
+        // Without the marker the inspector loses the setting: "no" would be a one-way trip.
+        $this->assertStringContainsString('data-vb-field="show_sso"', $hidden);
+        $this->assertStringContainsString('data-vb-status="no"', $hidden);
+
+        $shown = LoginBlock::toPreviewHtml(['show_sso' => true], []);
+
+        $this->assertStringContainsString(__('filament-sso::filament-sso.login'), $shown);
+        $this->assertStringContainsString('data-vb-status="yes"', $shown);
+    }
+
+    #[Test]
+    public function a_published_login_page_hides_the_sso_button_when_disabled(): void
+    {
+        $this->fakeSsoButton();
+
+        $this->assertStringNotContainsString(
+            'sso/default/redirect',
+            LoginBlock::toHtml(['show_sso' => false], []),
+        );
+
+        $this->assertStringContainsString(
+            'sso/default/redirect',
+            LoginBlock::toHtml(['show_sso' => true], []),
+        );
+    }
+
+    /**
+     * A stand-in for the companion package: the block only renders the button when
+     * the provider's view exists, and the package is not installed in these tests.
+     */
+    private function fakeSsoButton(): void
+    {
+        $path = sys_get_temp_dir() . '/voodbuilder-sso-button-' . getmypid() . '/frontend-login-button.blade.php';
+
+        if (! is_dir(dirname($path))) {
+            mkdir(dirname($path), 0777, true);
+        }
+
+        file_put_contents(
+            $path,
+            '<a href="/sso/default/redirect" class="sso">{{ __(\'filament-sso::filament-sso.login\') }}</a>',
+        );
+
+        view()->addNamespace('filament-sso', dirname($path));
     }
 
     private function user(string $name, string $email): User

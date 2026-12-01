@@ -1,7 +1,7 @@
 @extends(config('voodbuilder.layouts.page', 'voodbuilder::layouts.page'))
 
 @section('page')
-    <div class="mx-auto max-w-md">
+    <div class="mx-auto max-w-md py-20">
         <h1 class="mb-2 text-3xl font-bold text-vp-text-1">{{ __('voodbuilder::auth.register_title') }}</h1>
         <p class="mb-6 text-sm text-vp-text-2">{{ __('voodbuilder::auth.register_lead') }}</p>
 

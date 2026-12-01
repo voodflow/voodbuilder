@@ -14,7 +14,7 @@
     $buttonClass = 'inline-flex h-10 w-full items-center justify-center rounded-full bg-vp-brand-3 px-5 text-sm font-medium text-white transition-colors hover:bg-vp-brand-2';
 @endphp
 
-<section class="mx-auto w-full max-w-md">
+<section class="mx-auto w-full max-w-md py-20">
     <div class="rounded-2xl border border-vp-divider bg-vp-bg-elv p-6 sm:p-8">
         @if ($preview)
             <span
@@ -143,7 +143,7 @@
             </form>
         @endif
 
-        @if ($preview || $config['show_login'])
+        @if ($config['show_login'])
             <p class="mt-6 text-center text-sm text-vp-text-2">
                 {{ __('voodbuilder::auth.already_have_account') }}
                 <a
