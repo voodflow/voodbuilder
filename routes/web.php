@@ -8,6 +8,7 @@ use Voodflow\Voodbuilder\Http\Controllers\AuthController;
 use Voodflow\Voodbuilder\Http\Controllers\HomeController;
 use Voodflow\Voodbuilder\Http\Controllers\SearchController;
 use Voodflow\Voodbuilder\Http\Controllers\SearchSuggestController;
+use Voodflow\Voodbuilder\Http\Middleware\AllowPageBuilderOnAuthScreens;
 use Voodflow\Voodbuilder\Support\SiteLocales;
 
 $localeMiddleware = [];
@@ -44,10 +45,15 @@ Route::middleware(array_merge(['web'], $localeMiddleware))->group(function () us
     }
 
     if (config('voodbuilder.auth.enabled', true)) {
-        Route::middleware('guest')->group(function (): void {
+        // A signed-in page builder must be able to open the screen it authors, and the
+        // editor only loads it in place (`?edit`): `guest` alone would bounce them home.
+        Route::middleware(AllowPageBuilderOnAuthScreens::class)->group(function (): void {
             Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-            Route::post('/login', [AuthController::class, 'login']);
             Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
+        });
+
+        Route::middleware('guest')->group(function (): void {
+            Route::post('/login', [AuthController::class, 'login']);
             Route::post('/register', [AuthController::class, 'register']);
         });
 

@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.21.1] - 2026-12-01
+
+### Fixed
+
+- `/login` and `/register` are reachable by a signed-in page builder again. Their GET routes were wrapped in `guest`, so opening the screen the only person who authors it — an admin logged in — was redirected home before the page could render, and `?edit=1` (the admin link and `SitePage::editorUrl()`) could never open the editor on the authentication page. The POST endpoints stay guest-only, and a signed-in visitor without builder access still gets the previous `guest` redirect.
+
 ## [1.21.0] - 2026-12-01
 
 ### Added
