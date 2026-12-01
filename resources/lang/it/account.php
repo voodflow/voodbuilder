@@ -18,6 +18,7 @@ return [
     'new_password' => 'Nuova password',
     'confirm_password' => 'Conferma nuova password',
     'profile_saved' => 'Profilo aggiornato.',
+    'avatar_saved' => 'Avatar aggiornato.',
     'password_saved' => 'Password aggiornata.',
     'avatar_removed' => 'Avatar rimosso.',
 ];
