@@ -11,6 +11,7 @@ use PHPUnit\Framework\Attributes\Test;
 use Voodflow\Voodbuilder\Enums\PageBuilder;
 use Voodflow\Voodbuilder\Models\SitePage;
 use Voodflow\Voodbuilder\Support\Editor\LoginBlock;
+use Voodflow\Voodbuilder\Support\Editor\RegisterBlock;
 use Voodflow\Voodbuilder\Support\ExternalAuth;
 use Voodflow\Voodbuilder\Support\PageBuilderAccess;
 use Voodflow\Voodbuilder\Tests\TestCase;
@@ -132,6 +133,33 @@ final class SsoOnlyLoginTest extends TestCase
 
         $this->assertStringContainsString('data-test-sso-button', $html);
         $this->assertStringContainsString('name="password"', $html);
+    }
+
+    #[Test]
+    public function registration_is_closed_when_sso_only(): void
+    {
+        $this->ssoOnly();
+
+        $this->get('/register')->assertRedirect('https://idp.example.com/authorize');
+
+        $this->post('/register', [
+            'name' => 'Mario Rossi',
+            'email' => 'mario.rossi@example.com',
+            'password' => 'password-1234',
+            'password_confirmation' => 'password-1234',
+        ])->assertRedirect('https://idp.example.com/authorize');
+
+        // No local account was minted behind the policy's back.
+        $this->assertGuest();
+        $this->assertDatabaseMissing('users', ['email' => 'mario.rossi@example.com']);
+    }
+
+    #[Test]
+    public function the_registration_block_is_not_published_when_sso_only(): void
+    {
+        $this->ssoOnly();
+
+        $this->assertSame('', RegisterBlock::toHtml([], []));
     }
 
     #[Test]

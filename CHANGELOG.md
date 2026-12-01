@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.23.2] - 2026-12-01
+
+### Security
+
+- An SSO-only installation rejects registration as well: `GET`/`POST /register` hand the visitor to the provider and the registration block is not published. Before, the password form was closed but a local sign-up still minted an account whose password the login route then refused.
+
 ## [1.23.1] - 2026-12-01
 
 ### Fixed

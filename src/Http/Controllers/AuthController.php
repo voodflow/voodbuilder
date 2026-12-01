@@ -75,6 +75,13 @@ class AuthController extends Controller
             abort(404);
         }
 
+        // SSO-only: accounts are created at the provider. Offering a local sign-up
+        // there would mint a password that the login route refuses to accept — a
+        // dead account, and on the wrong side of the policy.
+        if (ExternalAuth::onlyExternal()) {
+            return redirect()->away((string) ExternalAuth::loginUrl());
+        }
+
         return $this->authView('register', 'voodbuilder::pages.auth.register');
     }
 
@@ -82,6 +89,10 @@ class AuthController extends Controller
     {
         if (! config('voodbuilder.auth.registration_enabled', true)) {
             abort(404);
+        }
+
+        if (ExternalAuth::onlyExternal()) {
+            return redirect(ExternalAuth::loginUrl() ?? VoodbuilderUrls::login());
         }
 
         $validated = $request->validate([

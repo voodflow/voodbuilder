@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Voodflow\Voodbuilder\Support\Editor;
 
+use Voodflow\Voodbuilder\Support\ExternalAuth;
+
 /**
  * Registration form an author can drop on any page.
  *
@@ -41,6 +43,29 @@ final class RegisterBlock extends AbstractAuthFormBlock
     protected static function defaultIntro(): string
     {
         return __('voodbuilder::auth.register_lead');
+    }
+
+    /**
+     * SSO-only installations create accounts at the provider: a registration form
+     * there would offer a password the login route refuses to accept.
+     *
+     * @param  array<string, mixed>  $config
+     * @param  array<string, mixed>  $context
+     */
+    public static function toHtml(array $config, array $context): string
+    {
+        return ExternalAuth::onlyExternal() ? '' : parent::toHtml($config, $context);
+    }
+
+    /**
+     * @param  array<string, mixed>  $config
+     * @param  array<string, mixed>  $context
+     */
+    public static function toPreviewHtml(array $config, array $context): string
+    {
+        // The canvas keeps the block: an empty node would be unselectable, and the
+        // author could not reach its settings to see why nothing is published.
+        return parent::toPreviewHtml($config, $context);
     }
 
     /**

@@ -141,7 +141,9 @@
                     >
                         {{ __('voodbuilder::auth.login') }}
                     </a>
-                    @if (config('voodbuilder.auth.registration_enabled', true) && Route::has('register'))
+                    @if (config('voodbuilder.auth.registration_enabled', true)
+                        && Route::has('register')
+                        && ! \Voodflow\Voodbuilder\Support\ExternalAuth::onlyExternal())
                         <a
                             href="{{ \Voodflow\Voodbuilder\Support\VoodbuilderUrls::register() }}"
                             role="menuitem"
