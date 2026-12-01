@@ -15,11 +15,11 @@
     $ssoAvailable = view()->exists('filament-sso::frontend-login-button');
     $showSso = $config['show_sso'] && $ssoAvailable;
 
-    // SSO-only: the installation (or this block) accepts nothing but the
-    // provider, so the password form is not rendered at all. A missing provider
-    // URL drops the whole idea — the page would otherwise have no way in.
-    $ssoOnly = $config['sso_only'] && $showSso
-        && \Voodflow\Voodbuilder\Support\ExternalAuth::loginUrl() !== null;
+    // SSO-only is a site policy, not a page setting: the same switch that makes
+    // the provider the only way in decides it, so two language records of the
+    // same screen can never disagree. A missing provider URL drops the whole
+    // idea — the page would otherwise have no way in.
+    $ssoOnly = $showSso && \Voodflow\Voodbuilder\Support\ExternalAuth::onlyExternal();
 
     $inputClass = 'w-full rounded-lg border border-vp-divider bg-vp-bg px-3 py-2 text-vp-text-1 outline-none focus:border-vp-brand-1';
     $labelClass = 'mb-1 block text-sm font-medium text-vp-text-1';
@@ -52,13 +52,6 @@
                     data-vb-status="{{ $config['show_sso'] ? 'yes' : 'no' }}"
                     data-vb-field-label="{{ __('voodbuilder::pro.editor.blocks.auth_show_sso') }}"
                 >{{ $config['show_sso'] ? 'yes' : 'no' }}</span>
-                <span
-                    class="sr-only"
-                    data-vb-field="sso_only"
-                    data-vb-field-type="status"
-                    data-vb-status="{{ $config['sso_only'] ? 'yes' : 'no' }}"
-                    data-vb-field-label="{{ __('voodbuilder::pro.editor.blocks.auth_sso_only') }}"
-                >{{ $config['sso_only'] ? 'yes' : 'no' }}</span>
             @endif
             @if ($registerAvailable)
                 <span

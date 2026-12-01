@@ -8,6 +8,8 @@ use Illuminate\Foundation\Auth\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use PHPUnit\Framework\Attributes\Test;
+use Voodflow\Voodbuilder\Enums\PageBuilder;
+use Voodflow\Voodbuilder\Models\SitePage;
 use Voodflow\Voodbuilder\Support\Editor\LoginBlock;
 use Voodflow\Voodbuilder\Support\ExternalAuth;
 use Voodflow\Voodbuilder\Support\PageBuilderAccess;
@@ -26,11 +28,28 @@ final class SsoOnlyLoginTest extends TestCase
     use RefreshDatabase;
 
     #[Test]
-    public function the_login_screen_hands_the_visitor_to_the_provider(): void
+    public function the_fallback_login_screen_hands_the_visitor_to_the_provider(): void
     {
         $this->ssoOnly();
 
+        // Nothing was authored: showing the packaged screen would be a dead end,
+        // since its only control is a form the POST route now refuses.
         $this->get('/login')->assertRedirect('https://idp.example.com/authorize');
+    }
+
+    #[Test]
+    public function an_authored_login_screen_is_shown_rather_than_skipped(): void
+    {
+        $this->ssoOnly();
+        $this->authPage('accedi', '<p id="auth-page-marker">Accedi con SSO</p>');
+
+        config()->set('voodbuilder.auth.pages.login', 'accedi');
+
+        // The author designed the screen: the provider button is one click away,
+        // and a redirect would make the page impossible to look at.
+        $this->get('/login')
+            ->assertOk()
+            ->assertSee('auth-page-marker', false);
     }
 
     #[Test]
@@ -116,22 +135,27 @@ final class SsoOnlyLoginTest extends TestCase
     }
 
     #[Test]
-    public function the_login_block_drops_the_password_form_when_sso_only_is_on(): void
+    public function the_block_has_no_sso_only_setting_of_its_own(): void
     {
         $this->ssoOnly();
-        PageBuilderAccess::authorizeUsing(static fn (): bool => true);
 
-        // The block only renders the SSO area when the companion view exists.
-        $this->assertSame(
-            true,
-            LoginBlock::normalizeConfig([])['sso_only'],
-            'The block default has to follow the installation switch',
-        );
+        // SSO-only is decided once for the site: a per-page copy is what let the
+        // two language records of the same screen drift apart.
+        $this->assertArrayNotHasKey('sso_only', LoginBlock::normalizeConfig(['sso_only' => 'no']));
+    }
 
-        $this->assertFalse(
-            LoginBlock::normalizeConfig(['sso_only' => 'no'])['sso_only'],
-            'An explicit block setting still wins, so one page can keep the form',
-        );
+    private function authPage(string $slug, string $html): void
+    {
+        SitePage::query()->create([
+            'title' => 'Auth',
+            'slug' => $slug,
+            'locale' => 'en',
+            'builder' => PageBuilder::Visual,
+            'builder_payload' => ['html' => $html, 'css' => '', 'js' => '', 'fonts' => [], 'project' => null],
+            'layout' => 'page',
+            'published' => true,
+            'published_at' => now(),
+        ]);
     }
 
     private function ssoOnly(): void

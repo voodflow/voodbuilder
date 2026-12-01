@@ -861,7 +861,6 @@ return [
             'auth_intro' => 'Testo introduttivo',
             'auth_redirect' => 'Destinazione dopo l’accesso (percorso locale, vuoto = questa pagina)',
             'auth_show_sso' => 'Pulsante SSO',
-            'auth_sso_only' => 'Solo SSO (senza form password)',
             'auth_show_register' => 'Link alla registrazione',
             'auth_show_login' => 'Link all’accesso',
             'auth_show_email' => 'Indirizzo email',

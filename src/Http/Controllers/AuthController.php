@@ -28,11 +28,14 @@ class AuthController extends Controller
 {
     public function showLogin(Request $request): View | RedirectResponse
     {
-        // SSO-only installation: the login page has nothing to ask, so hand the
-        // visitor to the provider instead of showing a form that would refuse
-        // them. The page builder still gets the screen with `?edit`: it is the
-        // page it authors, and a redirect would make it uneditable.
-        if (! $request->boolean('edit') && ExternalAuth::onlyExternal()) {
+        // SSO-only installation: there is no password to ask for. When the screen
+        // was authored in the builder it is still the page to show — the visitor
+        // gets the provider button and one click reaches the IdP — so only the
+        // packaged fallback, where nothing is designed, sends them away at once.
+        // The page builder keeps `?edit`, and authoring never redirects.
+        if (! $request->boolean('edit')
+            && ExternalAuth::onlyExternal()
+            && $this->authPage('login') === null) {
             return redirect()->away((string) ExternalAuth::loginUrl());
         }
 
