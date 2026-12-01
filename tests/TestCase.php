@@ -13,6 +13,7 @@ use Voodflow\Vcookiebar\VcookiebarServiceProvider;
 use Voodflow\Vmedia\VmediaServiceProvider;
 use Voodflow\Voodbuilder\Support\ChromeLayoutResolver;
 use Voodflow\Voodbuilder\Support\Editor\EditorGate;
+use Voodflow\Voodbuilder\Support\ExternalAuth;
 use Voodflow\Voodbuilder\Support\NavigationMenuResolver;
 use Voodflow\Voodbuilder\Support\PageBuilderAccess;
 use Voodflow\Voodbuilder\Support\SitePageResolver;
@@ -88,6 +89,10 @@ abstract class TestCase extends BaseTestCase
 
         $this->withoutVite();
 
+        // Companion resolvers are process-wide: a test that registers an identity
+        // provider must not leak into the next one.
+        ExternalAuth::flush();
+
         // Filament panel plugins are not registered in Testbench; activate companion runtimes for package tests.
         if (class_exists(Vpopups::class)) {
             EditorGate::flushLabelProviders();
@@ -123,6 +128,7 @@ abstract class TestCase extends BaseTestCase
     protected function tearDown(): void
     {
         PageBuilderAccess::authorizeUsing(null);
+        ExternalAuth::flush();
 
         NavigationMenuResolver::clearSchemaCache();
         SitePageResolver::clearSchemaCache();

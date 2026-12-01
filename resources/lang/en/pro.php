@@ -861,6 +861,7 @@ return [
             'auth_intro' => 'Intro text',
             'auth_redirect' => 'Destination after signing in (local path, empty = this page)',
             'auth_show_sso' => 'SSO button',
+            'auth_sso_only' => 'Only SSO (no password form)',
             'auth_show_register' => 'Registration link',
             'auth_show_login' => 'Login link',
             'auth_show_email' => 'Email address',

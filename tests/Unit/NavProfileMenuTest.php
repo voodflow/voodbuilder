@@ -34,7 +34,7 @@ class NavProfileMenuTest extends TestCase
         $this->assertSame('user', NavProfileMenu::triggerIcon());
     }
 
-    public function test_guest_menu_hides_auth_links_and_uses_preferences_icon_when_account_disabled(): void
+    public function test_guest_menu_keeps_the_preferences_icon_but_offers_the_way_in(): void
     {
         VoodbuilderSettings::saveData([
             'show_account_link' => false,
@@ -46,9 +46,12 @@ class NavProfileMenuTest extends TestCase
         $this->assertStringContainsString('data-vb-chrome-icon="adjustments-horizontal"', $html);
         $this->assertStringContainsString('data-vb-profile-menu-icon="adjustments-horizontal"', $html);
         $this->assertStringContainsString(__('voodbuilder::nav.preferences_menu_aria'), $html);
-        $this->assertStringNotContainsString(__('voodbuilder::auth.login'), $html);
-        $this->assertStringNotContainsString(__('voodbuilder::auth.register'), $html);
         $this->assertStringContainsString('data-theme-toggle', $html);
+
+        // The dropdown holds language and theme; a guest who opened it still needs
+        // the way in, which used to disappear together with the account chrome.
+        $this->assertStringContainsString(__('voodbuilder::auth.login'), $html);
+        $this->assertStringContainsString('href="' . route('login') . '"', $html);
     }
 
     public function test_guest_menu_shows_auth_links_and_user_icon_when_account_enabled(): void

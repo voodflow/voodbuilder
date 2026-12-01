@@ -128,20 +128,27 @@
                         {{ __('voodbuilder::auth.logout') }}
                     </button>
                 </form>
-            @elseif ($showAccountChrome)
-                <a
-                    href="{{ \Voodflow\Voodbuilder\Support\VoodbuilderUrls::login() }}"
-                    role="menuitem"
-                >
-                    {{ __('voodbuilder::auth.login') }}
-                </a>
-                @if (config('voodbuilder.auth.registration_enabled', true))
+            @else
+                @if (Route::has('login'))
+                    {{-- Guests see the way in even when the account chrome is off:
+                         this dropdown is where language and theme live, and a
+                         visitor who opened it is looking for exactly these
+                         controls. A site with authentication disabled renders
+                         nothing instead of a dead link. --}}
                     <a
-                        href="{{ \Voodflow\Voodbuilder\Support\VoodbuilderUrls::register() }}"
+                        href="{{ \Voodflow\Voodbuilder\Support\VoodbuilderUrls::login() }}"
                         role="menuitem"
                     >
-                        {{ __('voodbuilder::auth.register') }}
+                        {{ __('voodbuilder::auth.login') }}
                     </a>
+                    @if (config('voodbuilder.auth.registration_enabled', true) && Route::has('register'))
+                        <a
+                            href="{{ \Voodflow\Voodbuilder\Support\VoodbuilderUrls::register() }}"
+                            role="menuitem"
+                        >
+                            {{ __('voodbuilder::auth.register') }}
+                        </a>
+                    @endif
                 @endif
             @endauth
         @endif

@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\Rules\Password;
 use Voodflow\Voodbuilder\Models\SitePage;
+use Voodflow\Voodbuilder\Support\ExternalAuth;
 use Voodflow\Voodbuilder\Support\RegisteredUserRole;
 use Voodflow\Voodbuilder\Support\SafeLocalRedirect;
 use Voodflow\Voodbuilder\Support\SitePageResolver;
@@ -25,13 +26,28 @@ use Voodflow\Voodbuilder\Support\VoodbuilderUrls;
  */
 class AuthController extends Controller
 {
-    public function showLogin(): View | RedirectResponse
+    public function showLogin(Request $request): View | RedirectResponse
     {
+        // SSO-only installation: the login page has nothing to ask, so hand the
+        // visitor to the provider instead of showing a form that would refuse
+        // them. The page builder still gets the screen with `?edit`: it is the
+        // page it authors, and a redirect would make it uneditable.
+        if (! $request->boolean('edit') && ExternalAuth::onlyExternal()) {
+            return redirect()->away((string) ExternalAuth::loginUrl());
+        }
+
         return $this->authView('login', 'voodbuilder::pages.auth.login');
     }
 
     public function login(Request $request): RedirectResponse
     {
+        if (ExternalAuth::onlyExternal()) {
+            // The credentials of every account live at the provider. Refusing here
+            // closes the form's route, not only its UI: a hand-made POST must not
+            // authenticate against a local password that may still be in the table.
+            return redirect(ExternalAuth::loginUrl() ?? VoodbuilderUrls::login());
+        }
+
         $credentials = $request->validate([
             'email' => ['required', 'string', 'email'],
             'password' => ['required', 'string'],

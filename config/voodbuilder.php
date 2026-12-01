@@ -270,6 +270,17 @@ return [
             'login' => null,
             'register' => null,
         ],
+        /*
+         * Only the external identity provider may sign people in.
+         *
+         * When on — and a companion package registered a provider URL (see
+         * `Support\ExternalAuth`) — `/login` hands the visitor straight to the
+         * provider, the password form is never rendered and a POST to the local
+         * login route is refused. The switch is ignored when no provider URL
+         * exists: a site that cannot authenticate anyone is worse than one with
+         * a password form.
+         */
+        'sso_only' => false,
     ],
 
     'footer' => [

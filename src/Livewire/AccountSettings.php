@@ -19,6 +19,7 @@ use Laravel\Fortify\Contracts\UpdatesUserProfileInformation;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
+use Voodflow\Voodbuilder\Support\ExternalAuth;
 use Voodflow\Voodbuilder\Support\UserAvatar;
 
 /**
@@ -63,6 +64,12 @@ class AccountSettings extends Component
 
         if ($user === null) {
             abort(401);
+        }
+
+        if ($this->isManagedElsewhere()) {
+            $this->refuseManagedChange();
+
+            return;
         }
 
         $data = [
@@ -129,6 +136,12 @@ class AccountSettings extends Component
 
         if ($user === null) {
             abort(401);
+        }
+
+        if ($this->isManagedElsewhere()) {
+            $this->refuseManagedChange();
+
+            return;
         }
 
         $data = [
@@ -202,6 +215,13 @@ class AccountSettings extends Component
             abort(401);
         }
 
+        if ($this->isManagedElsewhere()) {
+            $this->avatarUpload = null;
+            $this->refuseManagedChange();
+
+            return;
+        }
+
         if (! $this->avatarsEnabled()) {
             $this->avatarUpload = null;
 
@@ -213,13 +233,17 @@ class AccountSettings extends Component
 
     public function removeAvatar(): void
     {
+        $user = auth()->user();
+
+        if ($user === null || $this->isManagedElsewhere()) {
+            return;
+        }
+
         if (! $this->avatarsEnabled()) {
             return;
         }
 
-        $user = auth()->user();
-
-        if ($user === null || blank($user->avatar ?? null)) {
+        if (blank($user->avatar ?? null)) {
             return;
         }
 
@@ -234,7 +258,29 @@ class AccountSettings extends Component
     public function avatarsEnabled(): bool
     {
         return (bool) config('voodbuilder.account.avatar.enabled', true)
-            && Schema::hasColumn('users', 'avatar');
+            && Schema::hasColumn('users', 'avatar')
+            && ! $this->isManagedElsewhere();
+    }
+
+    /**
+     * Whether the account is owned by an external identity provider.
+     *
+     * A profile provisioned (or linked) by SSO is kept in sync from the token on
+     * every login: a local edit would be overwritten silently, and a locally set
+     * password would survive as a second, stale way into the account. The screen
+     * therefore becomes read-only — enforced here, not only in the view.
+     */
+    public function isManagedElsewhere(): bool
+    {
+        return ExternalAuth::manages(auth()->user());
+    }
+
+    /**
+     * Provider label shown to the visitor ("Accedi con …"), or null.
+     */
+    public function externalProvider(): ?string
+    {
+        return ExternalAuth::providerFor(auth()->user());
     }
 
     public function avatarUrl(): ?string
@@ -252,6 +298,10 @@ class AccountSettings extends Component
      */
     protected function updateAvatar(mixed $user): void
     {
+        if ($this->isManagedElsewhere()) {
+            return;
+        }
+
         if (! $this->avatarsEnabled() || ! $this->avatarUpload instanceof TemporaryUploadedFile) {
             return;
         }
@@ -315,5 +365,18 @@ class AccountSettings extends Component
                 $this->addError($field, $message);
             }
         }
+    }
+
+    /**
+     * A managed account has no editable field: report it instead of silently
+     * dropping the request, so a stale browser tab cannot pretend it saved.
+     */
+    private function refuseManagedChange(): void
+    {
+        $provider = $this->externalProvider();
+
+        $this->addError('account', $provider !== null
+            ? __('voodbuilder::account.managed_error', ['provider' => $provider])
+            : __('voodbuilder::account.managed_error_generic'));
     }
 }

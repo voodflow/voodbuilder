@@ -15,6 +15,12 @@
     $ssoAvailable = view()->exists('filament-sso::frontend-login-button');
     $showSso = $config['show_sso'] && $ssoAvailable;
 
+    // SSO-only: the installation (or this block) accepts nothing but the
+    // provider, so the password form is not rendered at all. A missing provider
+    // URL drops the whole idea — the page would otherwise have no way in.
+    $ssoOnly = $config['sso_only'] && $showSso
+        && \Voodflow\Voodbuilder\Support\ExternalAuth::loginUrl() !== null;
+
     $inputClass = 'w-full rounded-lg border border-vp-divider bg-vp-bg px-3 py-2 text-vp-text-1 outline-none focus:border-vp-brand-1';
     $labelClass = 'mb-1 block text-sm font-medium text-vp-text-1';
     $buttonClass = 'inline-flex h-10 w-full items-center justify-center rounded-full bg-vp-brand-3 px-5 text-sm font-medium text-white transition-colors hover:bg-vp-brand-2';
@@ -46,6 +52,13 @@
                     data-vb-status="{{ $config['show_sso'] ? 'yes' : 'no' }}"
                     data-vb-field-label="{{ __('voodbuilder::pro.editor.blocks.auth_show_sso') }}"
                 >{{ $config['show_sso'] ? 'yes' : 'no' }}</span>
+                <span
+                    class="sr-only"
+                    data-vb-field="sso_only"
+                    data-vb-field-type="status"
+                    data-vb-status="{{ $config['sso_only'] ? 'yes' : 'no' }}"
+                    data-vb-field-label="{{ __('voodbuilder::pro.editor.blocks.auth_sso_only') }}"
+                >{{ $config['sso_only'] ? 'yes' : 'no' }}</span>
             @endif
             @if ($registerAvailable)
                 <span
@@ -82,6 +95,7 @@
                 class="{{ $buttonClass }} mt-4"
             >{{ __('voodbuilder::blocks.auth.go_account') }}</a>
         @else
+            @unless ($ssoOnly)
             <form
                 @if ($preview)
                     action="#" onsubmit="return false;"
@@ -142,18 +156,21 @@
                     class="{{ $buttonClass }}"
                 >{{ __('voodbuilder::auth.login') }}</button>
             </form>
+            @endunless
 
             @if ($showSso)
                 @if ($preview)
                     {{-- Static mirror of the companion button: the canvas shows the shape,
                          the published page runs the real include below. --}}
                     <div class="mt-6">
-                        <div class="flex items-center gap-4">
-                            <span class="h-px flex-1 bg-vp-divider"></span>
-                            <span class="text-xs uppercase tracking-wider text-vp-text-2">{{ __('filament-sso::filament-sso.or') }}</span>
-                            <span class="h-px flex-1 bg-vp-divider"></span>
-                        </div>
-                        <span class="mt-4 inline-flex h-10 w-full items-center justify-center rounded-full border border-vp-divider px-5 text-sm font-medium text-vp-text-1">
+                        @unless ($ssoOnly)
+                            <div class="flex items-center gap-4">
+                                <span class="h-px flex-1 bg-vp-divider"></span>
+                                <span class="text-xs uppercase tracking-wider text-vp-text-2">{{ __('filament-sso::filament-sso.or') }}</span>
+                                <span class="h-px flex-1 bg-vp-divider"></span>
+                            </div>
+                        @endunless
+                        <span class="{{ $ssoOnly ? '' : 'mt-4 ' }}inline-flex h-10 w-full items-center justify-center rounded-full border border-vp-divider px-5 text-sm font-medium text-vp-text-1">
                             {{ __('filament-sso::filament-sso.login') }}
                         </span>
                     </div>
@@ -161,6 +178,7 @@
                     @include('filament-sso::frontend-login-button', [
                         'redirectAfter' => $returnTo !== '' ? $returnTo : null,
                         'wrapClass' => 'mt-6',
+                        'showDivider' => ! $ssoOnly,
                         'errorClass' => 'mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600',
                         'dividerClass' => 'flex items-center gap-4',
                         'lineClass' => 'h-px flex-1 bg-vp-divider',
@@ -171,7 +189,7 @@
             @endif
         @endif
 
-        @if ($registerAvailable && $config['show_register'])
+        @if (! $ssoOnly && $registerAvailable && $config['show_register'])
             <p class="mt-6 text-center text-sm text-vp-text-2">
                 {{ __('voodbuilder::auth.no_account') }}
                 <a

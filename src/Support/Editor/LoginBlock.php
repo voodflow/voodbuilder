@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Voodflow\Voodbuilder\Support\Editor;
 
+use Voodflow\Voodbuilder\Support\ExternalAuth;
+
 /**
  * Login form an author can drop on any page.
  *
@@ -54,6 +56,9 @@ final class LoginBlock extends AbstractAuthFormBlock
         return [
             'show_sso' => self::flag($config['show_sso'] ?? null, true),
             'show_register' => self::flag($config['show_register'] ?? null, true),
+            // Defaults to the installation-level switch, so a site that accepts
+            // only the provider is SSO-only on every page that already exists.
+            'sso_only' => self::flag($config['sso_only'] ?? null, ExternalAuth::onlyExternal()),
         ];
     }
 }

@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.23.0] - 2026-12-01
+
+### Added
+
+- `Support\ExternalAuth`: the registry a companion package uses to declare that an identity provider owns the accounts. Three optional resolvers — which accounts are managed, where the provider login starts, whether the local password login is allowed — and the behaviour stays exactly the local one when none is registered.
+- SSO-only login. With `voodbuilder.auth.sso_only` (or a companion that turns it on) and a provider URL, `/login` hands the visitor straight to the provider, the login block and the packaged screen render the provider button alone, and a POST to the local login route is refused instead of authenticating a stale password. The page builder still opens `/login?edit=1`, so the screen remains editable.
+- The login block gains a "Only SSO (no password form)" setting, defaulting to the installation switch, and passes `showDivider` to the companion button so the SSO-only page does not show an "or" separator in front of the only way in.
+- Guests get the login (and registration) entry in the profile menu even when the account chrome is off: the dropdown is where language and theme live, and a visitor who opened it is looking for exactly those controls.
+
+### Changed
+
+- The account screen is read-only for an account managed by an identity provider. Name, e-mail, avatar and password are not editable and the page names the provider instead: a local edit is overwritten by the next login, and a locally set password would survive as a second, stale way into the account. The refusal is enforced in the component, so a hand-made request cannot bypass the hidden fields.
+
 ## [1.22.1] - 2026-12-01
 
 ### Fixed

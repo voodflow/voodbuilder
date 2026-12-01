@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\Test;
 use Voodflow\Voodbuilder\Livewire\AccountSettings;
+use Voodflow\Voodbuilder\Support\ExternalAuth;
 use Voodflow\Voodbuilder\Tests\TestCase;
 
 /**
@@ -148,6 +149,93 @@ final class AccountSettingsTest extends TestCase
 
         Storage::disk('public')->assertMissing('avatars/vecchio.png');
         $this->assertNull($user->fresh()->avatar);
+    }
+
+    #[Test]
+    public function an_account_managed_by_a_provider_is_read_only(): void
+    {
+        $this->managedBy('PolitoID');
+        $user = $this->user();
+
+        Livewire::actingAs($user)
+            ->test(AccountSettings::class)
+            ->set('name', 'Nome Locale')
+            ->set('email', 'locale@example.com')
+            ->call('updateProfile')
+            ->assertHasErrors(['account']);
+
+        $fresh = $user->fresh();
+
+        $this->assertSame('Editore', $fresh->name);
+        $this->assertSame('editore@example.com', $fresh->email);
+    }
+
+    #[Test]
+    public function an_account_managed_by_a_provider_cannot_set_a_local_password(): void
+    {
+        $this->managedBy('PolitoID');
+        $user = $this->user();
+
+        Livewire::actingAs($user)
+            ->test(AccountSettings::class)
+            ->set('current_password', 'password')
+            ->set('password', 'nuova-password-123')
+            ->set('password_confirmation', 'nuova-password-123')
+            ->call('updatePassword')
+            ->assertHasErrors(['account']);
+
+        $this->assertTrue(Hash::check('password', (string) $user->fresh()->password));
+    }
+
+    #[Test]
+    public function an_account_managed_by_a_provider_cannot_upload_or_remove_an_avatar(): void
+    {
+        $this->managedBy('PolitoID');
+        $user = $this->user();
+
+        Livewire::actingAs($user)
+            ->test(AccountSettings::class)
+            ->set('avatarUpload', UploadedFile::fake()->image('ritratto.png', 60, 60))
+            ->assertHasErrors(['account']);
+
+        $this->assertNull($user->fresh()->avatar);
+        $this->assertSame([], Storage::disk('public')->allFiles());
+
+        $component = Livewire::actingAs($user)->test(AccountSettings::class);
+        $component->call('removeAvatar');
+
+        $this->assertNull($user->fresh()->avatar);
+    }
+
+    #[Test]
+    public function the_screen_names_the_provider_and_hides_the_editable_fields(): void
+    {
+        $this->managedBy('PolitoID');
+
+        Livewire::actingAs($this->user())
+            ->test(AccountSettings::class)
+            ->assertSee('PolitoID')
+            ->assertDontSee(__('voodbuilder::account.save_password'))
+            ->assertDontSee(__('voodbuilder::account.upload_avatar'))
+            ->assertDontSee(__('voodbuilder::account.save_profile'));
+    }
+
+    #[Test]
+    public function a_local_account_keeps_the_editable_screen(): void
+    {
+        ExternalAuth::resolveIdentityUsing(static fn (): ?string => null);
+
+        Livewire::actingAs($this->user())
+            ->test(AccountSettings::class)
+            ->assertSee(__('voodbuilder::account.save_password'))
+            ->assertSee(__('voodbuilder::account.upload_avatar'));
+    }
+
+    private function managedBy(string $provider): void
+    {
+        ExternalAuth::resolveIdentityUsing(
+            static fn ($user): ?string => $user !== null ? $provider : null,
+        );
     }
 
     private function user(?string $email = null): User
