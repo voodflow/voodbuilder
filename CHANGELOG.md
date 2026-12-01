@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.21.0] - 2026-12-01
+
+### Added
+
+- `voodbuilder.auth.pages.login` and `voodbuilder.auth.pages.register` render a visual-editor page at `/login` and `/register`, so the authentication screens are authored with the auth blocks instead of the packaged Blade view. The slugs are reserved prefixes, so the page never gets a second URL. A missing, unpublished, deleted or rich-editor page falls back to the packaged view, so authentication never depends on a draft.
+
 ## [1.20.0] - 2026-12-01
 
 ### Added

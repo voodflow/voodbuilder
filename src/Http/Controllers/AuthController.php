@@ -13,8 +13,11 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\Rules\Password;
+use Voodflow\Voodbuilder\Models\SitePage;
 use Voodflow\Voodbuilder\Support\RegisteredUserRole;
 use Voodflow\Voodbuilder\Support\SafeLocalRedirect;
+use Voodflow\Voodbuilder\Support\SitePageResolver;
+use Voodflow\Voodbuilder\Support\SitePageViewData;
 use Voodflow\Voodbuilder\Support\VoodbuilderUrls;
 
 /**
@@ -24,7 +27,7 @@ class AuthController extends Controller
 {
     public function showLogin(): View | RedirectResponse
     {
-        return view('voodbuilder::pages.auth.login');
+        return $this->authView('login', 'voodbuilder::pages.auth.login');
     }
 
     public function login(Request $request): RedirectResponse
@@ -53,7 +56,7 @@ class AuthController extends Controller
             abort(404);
         }
 
-        return view('voodbuilder::pages.auth.register');
+        return $this->authView('register', 'voodbuilder::pages.auth.register');
     }
 
     public function register(Request $request): RedirectResponse
@@ -128,5 +131,49 @@ class AuthController extends Controller
         $route = (string) config('voodbuilder.auth.redirect_after_login', 'voodbuilder.account');
 
         return Route::has($route) ? route($route) : VoodbuilderUrls::home();
+    }
+
+    /**
+     * Render the builder page designated for this auth screen, when there is a
+     * published one, and the packaged view otherwise.
+     *
+     * The page is not a second URL: `login` and `register` are reserved prefixes,
+     * so the catch-all never serves them — `/login` stays the only way in, and
+     * the author edits the screen in the admin like any other page.
+     *
+     * Falling back to the packaged view is what keeps authentication working
+     * when the page is a draft, was unpublished, or was deleted.
+     */
+    private function authView(string $screen, string $fallback): View
+    {
+        $page = $this->authPage($screen);
+
+        if ($page === null) {
+            return view($fallback);
+        }
+
+        app()->setLocale($page->locale);
+
+        seo()->for($page);
+
+        $page->loadMissing('credentials');
+
+        return view('voodbuilder::pages.site-page', SitePageViewData::make($page));
+    }
+
+    private function authPage(string $screen): ?SitePage
+    {
+        $slug = config('voodbuilder.auth.pages.' . $screen);
+
+        if (! is_string($slug) || $slug === '') {
+            return null;
+        }
+
+        $page = SitePageResolver::publishedFromSlugOrNull($slug);
+
+        // A page still on the rich editor would render its stored content, which is
+        // exactly what the packaged view already does — and worse. Only a page built
+        // in the visual editor can carry the auth blocks this setting exists for.
+        return $page?->usesEditorBuilder() === true ? $page : null;
     }
 }

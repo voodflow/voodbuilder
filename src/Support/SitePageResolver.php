@@ -36,11 +36,27 @@ final class SitePageResolver
 
     public static function publishedFromSlug(string $slug): SitePage
     {
+        $page = self::publishedFromSlugOrNull($slug);
+
+        if ($page === null) {
+            throw (new ModelNotFoundException)->setModel(SitePage::class, [$slug]);
+        }
+
+        return $page;
+    }
+
+    /**
+     * Same lookup as {@see publishedFromSlug()}, without the exception: callers that
+     * have their own fallback (an auth screen rendering the packaged view) must be
+     * able to ask "is there a page for this slug?" and carry on.
+     */
+    public static function publishedFromSlugOrNull(string $slug): ?SitePage
+    {
         if (! self::hasLocalizationColumns()) {
             return SitePage::query()
                 ->where('slug', $slug)
                 ->published()
-                ->firstOrFail();
+                ->first();
         }
 
         $locale = self::preferredLocale();
@@ -62,7 +78,7 @@ final class SitePageResolver
             ->get();
 
         if ($candidates->isEmpty()) {
-            throw (new ModelNotFoundException)->setModel(SitePage::class, [$slug]);
+            return null;
         }
 
         if ($candidates->count() === 1) {

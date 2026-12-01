@@ -259,6 +259,17 @@ return [
         'registration_enabled' => true,
         'redirect_after_login' => 'voodbuilder.account',
         'registered_role' => 'registered',
+        /*
+         * Slug of a visual-editor page to render at /login and /register, so the
+         * screen is authored with the authentication blocks instead of the packaged
+         * Blade view. The slugs are reserved prefixes: the page never gets a second
+         * URL, only the auth route serves it. A missing, unpublished or deleted page
+         * falls back to the packaged view, so authentication never depends on a draft.
+         */
+        'pages' => [
+            'login' => null,
+            'register' => null,
+        ],
     ],
 
     'footer' => [
