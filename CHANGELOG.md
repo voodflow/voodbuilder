@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.22.1] - 2026-12-01
+
+### Fixed
+
+- The vertical space of the auth blocks now reaches pages that were saved before it existed. The canvas pins the class list of the node it replaces to what the author saved, so a utility added to the block root only ever appeared in new pages; the padding moved to a wrapper inside the block, which is rebuilt on every render.
+
 ## [1.22.0] - 2026-12-01
 
 ### Added

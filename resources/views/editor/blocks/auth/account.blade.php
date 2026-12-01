@@ -9,7 +9,10 @@
     $buttonClass = 'inline-flex h-10 items-center justify-center rounded-full px-5 text-sm font-medium transition-colors';
 @endphp
 
-<section class="mx-auto w-full max-w-md py-20">
+<section class="mx-auto w-full max-w-md">
+    {{-- Padding on an inner wrapper: the canvas pins the class list of the replaced
+         root node, so a root utility added later never reaches a saved page. --}}
+    <div class="py-20">
     <div class="rounded-2xl border border-vp-divider bg-vp-bg-elv p-6">
         @if ($preview)
             <span
@@ -92,5 +95,6 @@
                 @endif
             </div>
         @endif
+    </div>
     </div>
 </section>

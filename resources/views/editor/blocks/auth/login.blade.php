@@ -20,7 +20,11 @@
     $buttonClass = 'inline-flex h-10 w-full items-center justify-center rounded-full bg-vp-brand-3 px-5 text-sm font-medium text-white transition-colors hover:bg-vp-brand-2';
 @endphp
 
-<section class="mx-auto w-full max-w-md py-20">
+<section class="mx-auto w-full max-w-md">
+    {{-- Padding lives on this wrapper, not on the section: the canvas pins the
+         class list of the replaced root node, so a root utility added to the block
+         later never reaches a page that was already saved. --}}
+    <div class="py-20">
     <div class="rounded-2xl border border-vp-divider bg-vp-bg-elv p-6 sm:p-8">
         @if ($preview)
             {{-- Editor-only markers: a dynamic block reads its settings from here, and
@@ -177,5 +181,6 @@
                 >{{ __('voodbuilder::auth.create_account') }}</a>
             </p>
         @endif
+    </div>
     </div>
 </section>

@@ -8,6 +8,8 @@ use Illuminate\Foundation\Auth\User;
 use PHPUnit\Framework\Attributes\Test;
 use Voodflow\Voodbuilder\Support\Editor\AccountStatusBlock;
 use Voodflow\Voodbuilder\Support\Editor\AuthBlocks;
+use Voodflow\Voodbuilder\Support\Editor\EditorDynamicBlockRenderer;
+use Voodflow\Voodbuilder\Support\Editor\EditorRichContentBlockAdapter;
 use Voodflow\Voodbuilder\Support\Editor\LoginBlock;
 use Voodflow\Voodbuilder\Support\Editor\RegisterBlock;
 use Voodflow\Voodbuilder\Tests\TestCase;
@@ -80,19 +82,39 @@ final class AuthEditorBlockTest extends TestCase
         // A published page replaces the block node with the Blade markup, so a
         // padding the author adds to the canvas never survives: the block has to
         // carry the spacing itself, in the preview and in the working form.
-        foreach ([LoginBlock::class, RegisterBlock::class] as $block) {
-            $this->assertMatchesRegularExpression(
-                '/<section[^>]*class="[^"]*\bpy-20\b/',
+        foreach ([LoginBlock::class, RegisterBlock::class, AccountStatusBlock::class] as $block) {
+            $this->assertStringContainsString(
+                'class="py-20"',
                 $block::toPreviewHtml([], []),
                 $block . ': the canvas has no vertical space',
             );
 
-            $this->assertMatchesRegularExpression(
-                '/<section[^>]*class="[^"]*\bpy-20\b/',
+            $this->assertStringContainsString(
+                'class="py-20"',
                 $block::toHtml([], []),
-                $block . ': the published form has no vertical space',
+                $block . ': the published page has no vertical space',
             );
         }
+    }
+
+    #[Test]
+    public function the_spacing_survives_the_render_of_a_page_saved_before_it_existed(): void
+    {
+        // The canvas pins the class list of the replaced root node to whatever the
+        // author saved, so a utility added to the block root later would never reach
+        // an existing page. The wrapper inside the block is regenerated every time.
+        $stored = str_replace('class="py-20"', 'class="custom-space"', LoginBlock::toPreviewHtml([], []));
+
+        $this->assertStringContainsString('custom-space', $stored);
+
+        $html = app(EditorDynamicBlockRenderer::class)
+            ->render(EditorRichContentBlockAdapter::wrap(
+                'auth_login',
+                LoginBlock::defaultConfig(),
+                $stored,
+            ));
+
+        $this->assertStringContainsString('class="py-20"', $html);
     }
 
     #[Test]

@@ -14,7 +14,10 @@
     $buttonClass = 'inline-flex h-10 w-full items-center justify-center rounded-full bg-vp-brand-3 px-5 text-sm font-medium text-white transition-colors hover:bg-vp-brand-2';
 @endphp
 
-<section class="mx-auto w-full max-w-md py-20">
+<section class="mx-auto w-full max-w-md">
+    {{-- Padding on an inner wrapper: the canvas pins the class list of the replaced
+         root node, so a root utility added later never reaches a saved page. --}}
+    <div class="py-20">
     <div class="rounded-2xl border border-vp-divider bg-vp-bg-elv p-6 sm:p-8">
         @if ($preview)
             <span
@@ -153,5 +156,6 @@
                 >{{ __('voodbuilder::auth.login') }}</a>
             </p>
         @endif
+    </div>
     </div>
 </section>
