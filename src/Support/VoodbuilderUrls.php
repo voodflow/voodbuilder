@@ -83,6 +83,17 @@ final class VoodbuilderUrls
         return Route::has('logout') ? route('logout') : url('/logout');
     }
 
+    public static function account(): string
+    {
+        if (Route::has('voodbuilder.account')) {
+            return route('voodbuilder.account');
+        }
+
+        $path = trim((string) config('voodbuilder.account.route', 'account'), '/');
+
+        return url('/' . ($path !== '' ? $path : 'account'));
+    }
+
     public static function search(array $query = []): string
     {
         if (! Route::has('voodbuilder.search')) {

@@ -138,6 +138,10 @@ abstract class TestCase extends BaseTestCase
             $table->id();
             $table->string('name');
             $table->string('email')->unique();
+            // The auth controllers hash a password for registered accounts; the fixture
+            // only lacked the column because no test exercised the login form before.
+            $table->string('password')->nullable();
+            $table->rememberToken();
             $table->timestamps();
         });
 

@@ -25,9 +25,10 @@ class EditorBlocksController extends Controller
         $registry = app(EditorBlockRegistry::class);
         app(EditorDynamicBlockRegistry::class)->registerEditorBlocks($registry);
 
-        if (config('voodbuilder.editor.site_blocks.header_footer', true)) {
-            app(EditorServerBlockRegistry::class)->registerEditorBlocks($registry);
-        }
+        // Server blocks are not site chrome: the registry only holds what was registered
+        // (nav/footer honour their own toggle), so syncing them always is what makes
+        // companion and auth blocks reach the palette.
+        app(EditorServerBlockRegistry::class)->registerEditorBlocks($registry);
 
         if (config('voodbuilder.editor.sections.enabled', true)) {
             VoodbuilderSectionEditorBlocks::register($registry);

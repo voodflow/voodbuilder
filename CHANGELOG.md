@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.20.0] - 2026-12-01
+
+### Added
+
+- Three authentication blocks for the editor — login form, registration, and account status — under their own palette category. They are server blocks, so `@csrf`, validation errors and `old()` are rebuilt per request; the stored markup is an inert preview with no token, no action and disabled controls.
+- The login block renders the single sign-on button when a companion package provides a `filament-sso::frontend-login-button` view, and hides the whole SSO area when it does not, so core stays unaware of any provider.
+- Login and registration accept a `redirect` setting (a local path) that returns the visitor to the page hosting the block; empty means "this page". The value is validated as a same-site path, so a crafted form cannot turn the login into an open redirect.
+
+### Changed
+
+- Server blocks (nav, footer, companion and auth blocks alike) reach the palette even when an installation hides the nav and footer, or when the blocks are not chrome at all.
+
 ## [1.18.3] - 2026-11-04
 
 ### Fixed

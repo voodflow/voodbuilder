@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\Rules\Password;
 use Voodflow\Voodbuilder\Support\RegisteredUserRole;
+use Voodflow\Voodbuilder\Support\SafeLocalRedirect;
 use Voodflow\Voodbuilder\Support\VoodbuilderUrls;
 
 /**
@@ -43,7 +44,7 @@ class AuthController extends Controller
 
         $request->session()->regenerate();
 
-        return redirect()->intended($this->redirectAfterAuth());
+        return $this->redirectAfterAuthRequest($request);
     }
 
     public function showRegister(): View | RedirectResponse
@@ -82,7 +83,7 @@ class AuthController extends Controller
 
         $request->session()->regenerate();
 
-        return redirect()->intended($this->redirectAfterAuth());
+        return $this->redirectAfterAuthRequest($request);
     }
 
     public function logout(Request $request): RedirectResponse
@@ -95,6 +96,33 @@ class AuthController extends Controller
         return redirect(VoodbuilderUrls::home());
     }
 
+    /**
+     * Where the visitor lands once authenticated.
+     *
+     * The builder blocks post a `redirect` field so a login dropped in the middle
+     * of a site returns to the page that hosts it instead of the configured
+     * default. That value is user input: only a local path survives validation,
+     * so a crafted form cannot turn the login into an open redirect.
+     */
+    protected function redirectAfterAuthRequest(Request $request): RedirectResponse
+    {
+        $requested = SafeLocalRedirect::path($request->input('redirect'));
+
+        if ($requested !== null) {
+            // An explicit destination wins over a `url.intended` left behind by a
+            // middleware that sent the visitor to this page earlier.
+            $request->session()->forget('url.intended');
+
+            return redirect()->to($requested);
+        }
+
+        return redirect()->intended($this->redirectAfterAuth());
+    }
+
+    /**
+     * Configured destination, kept as a string so a host application can override
+     * it without touching the redirect response.
+     */
     protected function redirectAfterAuth(): string
     {
         $route = (string) config('voodbuilder.auth.redirect_after_login', 'voodbuilder.account');

@@ -76,6 +76,7 @@ use Voodflow\Voodbuilder\Support\ChannelStylesheetRegistry;
 use Voodflow\Voodbuilder\Support\ContentChannelRegistry;
 use Voodflow\Voodbuilder\Support\DynamicPages\DynamicPageRegistry;
 use Voodflow\Voodbuilder\Support\DynamicPages\DynamicPageRelatedBindingSourceRegistry;
+use Voodflow\Voodbuilder\Support\Editor\AuthBlocks;
 use Voodflow\Voodbuilder\Support\Editor\Bindings\BindingImageResolverRegistry;
 use Voodflow\Voodbuilder\Support\Editor\Bindings\BindingRegistry;
 use Voodflow\Voodbuilder\Support\Editor\Bindings\BuiltinBindingSources;
@@ -426,9 +427,9 @@ class VoodbuilderServiceProvider extends PackageServiceProvider
     {
         $this->app->booted(function (): void {
             $registry = $this->app->make(EditorBlockRegistry::class);
+            $serverRegistry = $this->app->make(EditorServerBlockRegistry::class);
 
             if (config('voodbuilder.editor.site_blocks.header_footer', true)) {
-                $serverRegistry = $this->app->make(EditorServerBlockRegistry::class);
                 foreach (SiteNavBlocks::blockClasses() as $navBlockClass) {
                     $serverRegistry->register('Site', $navBlockClass);
                 }
@@ -436,14 +437,25 @@ class VoodbuilderServiceProvider extends PackageServiceProvider
                 foreach (SiteFooterBlocks::blockClasses() as $footerBlockClass) {
                     $serverRegistry->register('Site', $footerBlockClass);
                 }
+            }
 
-                // Check console first: Schema::hasTable() connects to DB and fails on host builds (DB_HOST=mysql).
-                if (! $this->app->runningInConsole() && $this->schemaHasTable('voodbuilder_settings')) {
-                    // Nested booted callbacks can run before sibling package route
-                    // name lookups are refreshed (visible under php-fpm).
-                    $this->app->make('router')->getRoutes()->refreshNameLookups();
-                    $serverRegistry->registerEditorBlocks($registry);
+            if (config('voodbuilder.auth.enabled', true)) {
+                $authCategory = (string) __('voodbuilder::pro.editor.blocks.auth_category');
+
+                foreach (AuthBlocks::blockClasses() as $authBlockClass) {
+                    $serverRegistry->register($authCategory, $authBlockClass);
                 }
+            }
+
+            // Server blocks are their own palette section: syncing them here, outside the
+            // site-chrome toggle, is what keeps companion blocks (and the auth blocks, which
+            // are not chrome at all) available when an installation hides nav and footer.
+            // Check console first: Schema::hasTable() connects to DB and fails on host builds (DB_HOST=mysql).
+            if (! $this->app->runningInConsole() && $this->schemaHasTable('voodbuilder_settings')) {
+                // Nested booted callbacks can run before sibling package route
+                // name lookups are refreshed (visible under php-fpm).
+                $this->app->make('router')->getRoutes()->refreshNameLookups();
+                $serverRegistry->registerEditorBlocks($registry);
             }
 
             if (config('voodbuilder.editor.include_landing_blocks', false)) {
