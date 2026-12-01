@@ -104,12 +104,15 @@ final class ChromeLayoutEditorPreview
 
         return [
             'html' => $chromeHtml,
-            'css' => trim(implode("\n\n", array_filter([
+            // The editor canvas is a GrapesJS document: it re-parses every style
+            // through a comma-splitting parser, so `:is(…)` groups must arrive
+            // already expanded (see ThemePalette::expandIsSelectors()).
+            'css' => ThemePalette::expandIsSelectors(trim(implode("\n\n", array_filter([
                 $chromeCss,
                 $componentCss,
                 ThemePalette::criticalChromeShellCss($resolvedSubTheme),
                 $safePageCss,
-            ]))),
+            ])))),
         ];
     }
 }

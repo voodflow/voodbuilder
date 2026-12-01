@@ -156,7 +156,7 @@ final class EditorCanvas
         $wrapperMinHeight = $popupMode ? 'auto' : '100vh';
         $popupShellCss = $popupMode ? self::readPopupShellCanvasCss() : '';
 
-        return <<<CSS
+        $css = <<<CSS
         body {
             margin: 0;
             background-color: var(--color-vp-bg, #ffffff);
@@ -1166,6 +1166,10 @@ final class EditorCanvas
         {$chromeBlockUtilitiesCss}
         {$popupShellCss}
         CSS;
+
+        // GrapesJS re-parses canvas stylesheets and mangles `:is(…)` groups,
+        // leaking bare utility selectors into the page (see ThemePalette::expandIsSelectors()).
+        return ThemePalette::expandIsSelectors($css);
     }
 
     protected static function readPackageCanvasCss(string $filename): string

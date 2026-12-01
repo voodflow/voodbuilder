@@ -121,10 +121,7 @@ final class EditorChromeLayoutEditorGate
             'subTheme' => $subTheme,
             'canvasPrefersDark' => VoodbuilderTheme::serverInitialDark(),
             'landingCanvas' => true,
-            'themePaletteCss' => trim(implode("\n\n", array_filter([
-                ThemePalette::cssForCanvas($subTheme),
-                ThemePalette::criticalChromeShellCss($subTheme),
-            ]))),
+            'themePaletteCss' => ThemePalette::canvasThemePaletteCss($subTheme, chromeShellMode: true),
             'readingTypography' => [
                 'font' => $readingTypography['font'],
                 'headingFont' => $readingTypography['headingFont'],

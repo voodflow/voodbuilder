@@ -273,12 +273,7 @@ final class EditorGate
                 'stickyNav' => (bool) VoodbuilderSettings::get('sticky_nav', false),
             ],
             'footerColumnOptions' => SiteFooterColumnPlacements::columnOptionLabels(),
-            'themePaletteCss' => $chromeShellMode
-                ? trim(implode("\n\n", array_filter([
-                    ThemePalette::cssForCanvas($subTheme),
-                    ThemePalette::criticalChromeShellCss($subTheme),
-                ])))
-                : ThemePalette::cssForCanvas($subTheme),
+            'themePaletteCss' => ThemePalette::canvasThemePaletteCss($subTheme, $chromeShellMode),
             'builderBrand' => config('voodbuilder.editor.builder.brand', 'VoodBuilder'),
             'globalTextTags' => GlobalTextTags::values(),
             'marketingUrl' => (string) config('voodbuilder.marketing_url', 'https://voodflow.com/voodbuilder'),

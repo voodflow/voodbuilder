@@ -51,10 +51,13 @@ class EditorCanvasTest extends TestCase
         $this->assertStringNotContainsString('.VPRichPage--landing img', $frameStyle);
         // Full chrome: restore boxed measure on shells/drop-zones for any content width
         // (layout editor unwraps chrome-shell; standard+full was previously stuck at 100%).
+        // `:is(…)` groups are pre-expanded: GrapesJS re-parses the canvas stylesheets and
+        // mangles functional pseudo-classes (ThemePalette::expandIsSelectors()).
         $this->assertStringContainsString(
-            "body[data-voodbuilder-chrome-width='full'] :is(",
+            "body[data-voodbuilder-chrome-width='full'] [data-voodbuilder-chrome-shell],",
             $frameStyle,
         );
+        $this->assertStringNotContainsString(':is(', $frameStyle);
         $this->assertStringContainsString('[data-voodbuilder-chrome-drop-zone]', $frameStyle);
         $this->assertStringContainsString('footer.voodbuilder-editor-footer', $frameStyle);
         $this->assertStringContainsString(

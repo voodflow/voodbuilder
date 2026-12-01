@@ -477,7 +477,7 @@ CSS;
             }
         }
 
-        return implode("\n", array_filter($rules));
+        return self::expandIsSelectors(implode("\n", array_filter($rules)));
     }
 
     public static function headerChromeCss(): string
@@ -501,6 +501,198 @@ CSS;
             'html',
             self::FOOTER_CHROME_CSS,
         );
+    }
+
+    /**
+     * Theme palette CSS handed to the editor JS (`themePaletteCss`).
+     *
+     * Canvas-only: `:is(…)` groups are expanded because GrapesJS re-parses the
+     * iframe stylesheets and splits selector lists on commas (see
+     * {@see self::expandIsSelectors()}). The published page keeps the compact
+     * functional-pseudo form in {@see self::criticalChromeShellCss()}.
+     */
+    public static function canvasThemePaletteCss(string $subThemeId, bool $chromeShellMode = false): string
+    {
+        $css = $chromeShellMode
+            ? trim(implode("\n\n", array_filter([
+                self::cssForCanvas($subThemeId),
+                self::criticalChromeShellCss($subThemeId),
+            ])))
+            : self::cssForCanvas($subThemeId);
+
+        return self::expandIsSelectors($css);
+    }
+
+    /**
+     * Expand `:is(a, b)` groups into plain comma-separated selectors.
+     *
+     * GrapesJS reads every stylesheet inside the canvas iframe with a
+     * comma-splitting parser that cannot handle functional pseudo-classes:
+     * `footer :is(.text-vp-text-1, .text-vp-text-2)` is re-emitted as the two
+     * selectors `.text-vp-text-2` and `footer :is(.text-vp-text-1)`. The leaked
+     * bare class then paints footer colours (white on dark footers) on every
+     * text-2 element of the page — that is how the "Ricordami" label turned
+     * white on the light canvas. Expanding the group keeps the exact same
+     * meaning while staying parser-safe. Specificity is preserved: `:is()`
+     * scores like its most specific argument, and the expansion uses the same
+     * arguments as separate selectors.
+     */
+    public static function expandIsSelectors(string $css): string
+    {
+        if ($css === '' || stripos($css, ':is(') === false) {
+            return $css;
+        }
+
+        $expanded = preg_replace_callback(
+            '/([^{}@]+)\{([^{}]*)\}/',
+            static function (array $matches): string {
+                $selector = $matches[1];
+
+                if (stripos($selector, ':is(') === false) {
+                    return $matches[0];
+                }
+
+                $selectors = [];
+
+                foreach (self::splitSelectorList(trim($selector)) as $part) {
+                    $part = trim($part);
+
+                    if ($part === '') {
+                        continue;
+                    }
+
+                    foreach (self::expandSelectorIs($part) as $expandedSelector) {
+                        $selectors[] = trim($expandedSelector);
+                    }
+                }
+
+                $selectors = array_values(array_unique(array_filter($selectors)));
+
+                return $selectors === []
+                    ? $matches[0]
+                    : implode(',', $selectors) . '{' . $matches[2] . '}';
+            },
+            $css,
+        );
+
+        return is_string($expanded) ? $expanded : $css;
+    }
+
+    /**
+     * Replace every `:is(…)` of one complex selector with its argument list.
+     *
+     * @return list<string>
+     */
+    private static function expandSelectorIs(string $selector): array
+    {
+        $position = stripos($selector, ':is(');
+
+        if ($position === false) {
+            return [$selector];
+        }
+
+        $open = $position + 3;
+        $depth = 0;
+        $close = null;
+        $length = strlen($selector);
+
+        for ($index = $open; $index < $length; $index++) {
+            if ($selector[$index] === '(') {
+                $depth++;
+
+                continue;
+            }
+
+            if ($selector[$index] !== ')') {
+                continue;
+            }
+
+            $depth--;
+
+            if ($depth === 0) {
+                $close = $index;
+
+                break;
+            }
+        }
+
+        if ($close === null) {
+            return [$selector];
+        }
+
+        $prefix = substr($selector, 0, $position);
+        $suffix = substr($selector, $close + 1);
+        $arguments = self::splitSelectorList(substr($selector, $open + 1, $close - $open - 1));
+
+        $expanded = [];
+
+        foreach ($arguments as $argument) {
+            $argument = trim($argument);
+
+            if ($argument === '') {
+                continue;
+            }
+
+            foreach (self::expandSelectorIs($prefix . $argument . $suffix) as $candidate) {
+                $expanded[] = $candidate;
+            }
+        }
+
+        return $expanded === [] ? [$selector] : $expanded;
+    }
+
+    /**
+     * Split a selector list on top-level commas only (`:is(a, b)` stays whole).
+     *
+     * @return list<string>
+     */
+    private static function splitSelectorList(string $selectors): array
+    {
+        $parts = [];
+        $buffer = '';
+        $depth = 0;
+        $length = strlen($selectors);
+        $quote = null;
+
+        for ($index = 0; $index < $length; $index++) {
+            $char = $selectors[$index];
+
+            if ($quote !== null) {
+                $buffer .= $char;
+
+                if ($char === $quote && ($selectors[$index - 1] ?? '') !== '\\') {
+                    $quote = null;
+                }
+
+                continue;
+            }
+
+            if ($char === '"' || $char === "'") {
+                $quote = $char;
+                $buffer .= $char;
+
+                continue;
+            }
+
+            if ($char === '(' || $char === '[') {
+                $depth++;
+            } elseif ($char === ')' || $char === ']') {
+                $depth = max(0, $depth - 1);
+            }
+
+            if ($char === ',' && $depth === 0) {
+                $parts[] = $buffer;
+                $buffer = '';
+
+                continue;
+            }
+
+            $buffer .= $char;
+        }
+
+        $parts[] = $buffer;
+
+        return $parts;
     }
 
     public static function resetForTheme(string $themeId): void
