@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.23.3] - 2026-12-02
+
+### Changed
+
+- The single sign-on button uses the theme accent (`bg-vp-brand-3`, same as the password submit) instead of an outlined control. The provider is not the secondary way in, and an outline made it read as one; the canvas mirror carries the same classes, so the editor shows what the page publishes.
+
 ## [1.23.2] - 2026-12-01
 
 ### Security

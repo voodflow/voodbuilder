@@ -163,6 +163,22 @@ final class SsoOnlyLoginTest extends TestCase
     }
 
     #[Test]
+    public function the_provider_button_carries_the_theme_accent(): void
+    {
+        ExternalAuth::resolveLoginUrlUsing(static fn (): ?string => 'https://idp.example.com/authorize');
+        $this->app['view']->addNamespace('filament-sso', __DIR__ . '/../fixtures/filament-sso');
+
+        // The provider is not the secondary way in: it uses the same accent as the
+        // password submit, so the theme's colour decides the button, not a border.
+        $html = LoginBlock::toPreviewHtml([], []);
+
+        $this->assertMatchesRegularExpression(
+            '/inline-flex h-10 w-full[^"]*bg-vp-brand-3[^"]*text-white/',
+            $html,
+        );
+    }
+
+    #[Test]
     public function the_block_has_no_sso_only_setting_of_its_own(): void
     {
         $this->ssoOnly();

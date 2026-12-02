@@ -163,7 +163,7 @@
                                 <span class="h-px flex-1 bg-vp-divider"></span>
                             </div>
                         @endunless
-                        <span class="{{ $ssoOnly ? '' : 'mt-4 ' }}inline-flex h-10 w-full items-center justify-center rounded-full border border-vp-divider px-5 text-sm font-medium text-vp-text-1">
+                        <span class="{{ $ssoOnly ? '' : 'mt-4 ' }}inline-flex h-10 w-full items-center justify-center rounded-full bg-vp-brand-3 px-5 text-sm font-medium text-white">
                             {{ __('filament-sso::filament-sso.login') }}
                         </span>
                     </div>
@@ -176,7 +176,7 @@
                         'dividerClass' => 'flex items-center gap-4',
                         'lineClass' => 'h-px flex-1 bg-vp-divider',
                         'dividerLabelClass' => 'text-xs uppercase tracking-wider text-vp-text-2',
-                        'buttonClass' => 'mt-4 inline-flex h-10 w-full items-center justify-center rounded-full border border-vp-divider px-5 text-sm font-medium text-vp-text-1 transition-colors hover:bg-vp-bg-alt',
+                        'buttonClass' => 'mt-4 inline-flex h-10 w-full items-center justify-center rounded-full bg-vp-brand-3 px-5 text-sm font-medium text-white transition-colors hover:bg-vp-brand-2',
                     ])
                 @endif
             @endif
