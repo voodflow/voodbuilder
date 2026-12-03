@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.23.4] - 2026-12-03
+
+### Fixed
+
+- The "Latest news" block no longer calls a component nobody ships. It rendered `<x-ink::post-card>`, a tag the package never registered (`ink` is a theme, not a component namespace), so the `views` step of `php artisan optimize` — which compiles every Blade file of every registered namespace, used or not — aborted the production deploy with "Unable to locate a class or view for component [ink::post-card]". The cards now come from the article-channel partial of the active theme family (`ArticleChannel::inkPartial('post-list')`), the same include the listing pages use.
+
+- The block's "View all" link is rendered only when the host defines a `blog.index` route. On an installation without a blog the block threw a missing-route error at render time, which the same compile step never caught.
+
 ## [1.23.3] - 2026-12-02
 
 ### Changed
