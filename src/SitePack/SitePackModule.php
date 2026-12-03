@@ -66,6 +66,30 @@ abstract class SitePackModule
         return [];
     }
 
+    /**
+     * Readable name of a row inside the pack.
+     *
+     * The import picker has to label the rows found in the archive, where no
+     * model is available: every exported row carries its own descriptive field
+     * (`title`, `name`, `family`, `label`), which is enough for the checkbox
+     * list. The unit key is always appended by the caller, so two rows with
+     * the same name stay distinguishable.
+     *
+     * @param  array<string, mixed>  $row
+     */
+    public function rowLabel(array $row): string
+    {
+        foreach (['title', 'name', 'family', 'label'] as $key) {
+            $value = $row[$key] ?? null;
+
+            if (is_string($value) && trim($value) !== '') {
+                return trim($value);
+            }
+        }
+
+        return (string) ($row['unit_key'] ?? '');
+    }
+
     public function export(PackageWriter $writer, ExportScope $scope): int
     {
         $rows = array_values($this->rows($scope));

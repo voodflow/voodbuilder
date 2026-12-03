@@ -109,6 +109,34 @@ final class SitePackRegistry
         return $units;
     }
 
+    /**
+     * Units of the running site, grouped by module for the picker.
+     *
+     * Only modules that actually have selectable rows are returned, so the
+     * export tab of the admin page never shows an empty accordion.
+     *
+     * @return array<string, array{label: string, units: list<SitePackUnit>}>
+     */
+    public function unitGroups(?string $search = null, int $limit = 200): array
+    {
+        $groups = [];
+
+        foreach ($this->ordered() as $module) {
+            $units = $module->listUnits($search, $limit);
+
+            if ($units === []) {
+                continue;
+            }
+
+            $groups[$module->key()] = [
+                'label' => $module->label(),
+                'units' => $units,
+            ];
+        }
+
+        return $groups;
+    }
+
     private function registerDefaults(): void
     {
         $this->register(new SettingsModule);

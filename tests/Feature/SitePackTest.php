@@ -20,6 +20,7 @@ use Voodflow\Voodbuilder\SitePack\ExportScope;
 use Voodflow\Voodbuilder\SitePack\ImportMode;
 use Voodflow\Voodbuilder\SitePack\ImportOptions;
 use Voodflow\Voodbuilder\SitePack\SitePack;
+use Voodflow\Voodbuilder\SitePack\SitePackExporter;
 use Voodflow\Voodbuilder\SitePack\SitePackImporter;
 use Voodflow\Voodbuilder\SitePack\SitePackRegistry;
 use Voodflow\Voodbuilder\Tests\TestCase;
@@ -205,6 +206,70 @@ class SitePackTest extends TestCase
         $checksums = json_decode((string) file_get_contents($work . '/checksums.json'), true);
 
         $this->assertArrayHasKey('packages/voodbuilder/pages.json', $checksums);
+    }
+
+    /**
+     * The import picker lists the units of an archive coming from another
+     * installation, so it has to read the pack and not the local database.
+     */
+    public function test_the_units_of_a_pack_can_be_listed_without_touching_the_database(): void
+    {
+        $this->seedSite();
+
+        $zip = $this->workspace . '/site.zip';
+        $this->sitePack()->exportZip($zip, ExportScope::all());
+
+        $this->wipeContent();
+
+        $groups = $this->sitePack()->unitsInZip($zip);
+
+        $this->assertArrayHasKey('pages', $groups);
+        $this->assertSame('Pagine', $groups['pages']['label']);
+        $this->assertSame(['pages:home@it'], array_map(
+            static fn ($unit): string => $unit->key,
+            $groups['pages']['units'],
+        ));
+        $this->assertSame('LED Home', $groups['pages']['units'][0]->label);
+
+        $this->assertArrayHasKey('menus', $groups);
+        $this->assertSame('Main', $groups['menus']['units'][0]->label);
+        $this->assertArrayHasKey('fonts', $groups);
+        $this->assertSame('Poppins', $groups['fonts']['units'][0]->label);
+    }
+
+    public function test_the_units_of_the_running_site_are_grouped_by_module(): void
+    {
+        $this->seedSite();
+
+        $groups = $this->sitePack()->unitGroups();
+
+        $this->assertArrayHasKey('pages', $groups);
+        $this->assertSame(['pages:home@it'], array_map(
+            static fn ($unit): string => $unit->key,
+            $groups['pages']['units'],
+        ));
+
+        // An empty module never shows an empty accordion in the picker.
+        foreach ($groups as $group) {
+            $this->assertNotSame([], $group['units']);
+        }
+    }
+
+    public function test_the_exporter_shared_with_the_admin_page_builds_the_pack(): void
+    {
+        $this->seedSite();
+
+        $path = $this->workspace . '/shared.zip';
+
+        $result = (new SitePackExporter($this->sitePack()))->export(
+            unitKeys: ['pages:home@it'],
+            label: 'led',
+            zipPath: $path,
+        );
+
+        $this->assertFileExists($path);
+        $this->assertSame(1, $result['counts']['pages']);
+        $this->assertArrayNotHasKey('menus', $result['counts']);
     }
 
     private function seedSite(): void

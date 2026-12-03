@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.25.0] - 2026-12-03
+
+### Changed
+
+- The "Site pack" page is now bidirectional: an **Esporta** tab builds a ZIP from the running site and downloads it straight from the browser, and an **Importa** tab applies an uploaded pack. Export no longer requires the console, so a site can be promoted to production from the panel alone.
+- Units are picked with checkboxes grouped in one collapsible accordion per module instead of a multi-select. **Selecting nothing means everything**: an empty selection exports/imports the whole site, matching the previous "all" behaviour without needing a "select all" click.
+- The import tab reads the uploaded archive and lists the units it really contains (labels resolved from the pack, no database query), so what the operator ticks matches what will be written before applying.
+
 ## [1.24.0] - 2026-12-03
 
 ### Added

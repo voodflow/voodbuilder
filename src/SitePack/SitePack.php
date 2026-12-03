@@ -169,6 +169,89 @@ final class SitePack
     }
 
     /**
+     * Units of the running site grouped by module, for the export picker.
+     *
+     * @return array<string, array{label: string, units: list<SitePackUnit>}>
+     */
+    public function unitGroups(?string $search = null, int $limit = 200): array
+    {
+        return $this->registry->unitGroups($search, $limit);
+    }
+
+    /**
+     * Units carried by an existing archive, grouped by module.
+     *
+     * The import picker cannot read the local database: the pack may come from
+     * another installation and carry rows this site never had. It lists what
+     * the archive really contains, read from the `unit_key` of every exported
+     * row.
+     *
+     * @return array<string, array{label: string, units: list<SitePackUnit>}>
+     */
+    public function unitsInZip(string $zipPath): array
+    {
+        if (! is_file($zipPath)) {
+            return [];
+        }
+
+        $work = $this->tempDirectory('site-pack-units-');
+
+        try {
+            $this->unzip($zipPath, $work);
+
+            $reader = new DirectoryPackageReader($work . '/packages/' . self::MODULE_KEY);
+            $groups = [];
+
+            foreach ($this->registry->ordered() as $module) {
+                if (! $reader->has($module->file())) {
+                    continue;
+                }
+
+                $payload = $reader->getJson($module->file());
+                $rows = $payload['rows'] ?? [];
+
+                if (! is_array($rows)) {
+                    continue;
+                }
+
+                $units = [];
+
+                foreach ($rows as $row) {
+                    if (! is_array($row)) {
+                        continue;
+                    }
+
+                    $unitKey = (string) ($row['unit_key'] ?? '');
+
+                    if ($unitKey === '') {
+                        continue;
+                    }
+
+                    $units[] = new SitePackUnit(
+                        key: $module->key() . ':' . $unitKey,
+                        label: $module->rowLabel($row),
+                        module: $module->key(),
+                        meta: ['unit_key' => $unitKey],
+                    );
+                }
+
+                if ($units === []) {
+                    continue;
+                }
+
+                $groups[$module->key()] = [
+                    'label' => $module->label(),
+                    'units' => $units,
+                ];
+            }
+
+            return $groups;
+        } finally {
+            File::deleteDirectory($work);
+        }
+    }
+
+    /**
      * @param  array<string, int>  $counts
      * @return array<string, mixed>
      */
