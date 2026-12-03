@@ -240,6 +240,18 @@ return [
         'social_max_size' => 4096,
     ],
 
+    /*
+    | Site packs (portable export/import of the VoodBuilder content).
+    |
+    | `directory` is relative to storage/app unless absolute. The Filament page
+    | imports ZIP packs; the CLI can also export (`voodbuilder:site-export`).
+    */
+    'site_packs' => [
+        'enabled' => true,
+        'directory' => 'voodbuilder/site-packs',
+        'max_size' => 51200,
+    ],
+
     'notifications' => [
         'enabled' => true,
     ],

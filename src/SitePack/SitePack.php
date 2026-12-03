@@ -1,0 +1,305 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Voodflow\Voodbuilder\SitePack;
+
+use Illuminate\Support\Facades\File;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+use RuntimeException;
+use SplFileInfo;
+use Voodflow\Voodbuilder\Support\VoodbuilderPackageVersion;
+use ZipArchive;
+
+/**
+ * Export / import of a VoodBuilder site as a self-contained ZIP.
+ *
+ * The layout is deliberately identical to a Vportable pack (`manifest.json`,
+ * `packages/voodbuilder/*.json`, `checksums.json`), so:
+ *  - `voodbuilder:site-pack export` works on a site without the portable plugin;
+ *  - `vportable:import` accepts the same ZIP when the module is registered;
+ *  - a pack produced by Vportable can be imported by the standalone command.
+ */
+final class SitePack
+{
+    public const FORMAT = 'voodflow-pack';
+
+    public const FORMAT_VERSION = 1;
+
+    public const MODULE_KEY = 'voodbuilder';
+
+    public const SITE_PACK_FORMAT = 'voodbuilder-site-pack';
+
+    public function __construct(private readonly SitePackRegistry $registry) {}
+
+    public static function make(): self
+    {
+        return app(self::class);
+    }
+
+    public function registry(): SitePackRegistry
+    {
+        return $this->registry;
+    }
+
+    /**
+     * Write the pack files into an existing directory.
+     *
+     * @return array{manifest: array<string, mixed>, counts: array<string, int>}
+     */
+    public function exportToDirectory(string $root, ExportScope $scope, ?string $label = null): array
+    {
+        File::ensureDirectoryExists($root);
+
+        $writer = new DirectoryPackageWriter($root . '/packages/' . self::MODULE_KEY);
+        $counts = [];
+
+        foreach ($this->registry->ordered() as $module) {
+            if ($scope->isSelective() && $scope->unitKeysFor($module->key()) === []) {
+                continue;
+            }
+
+            $counts[$module->key()] = $module->export($writer, $scope);
+        }
+
+        $manifest = $this->manifest($scope, $counts, $label);
+
+        (new DirectoryPackageWriter($root))->putJson('manifest.json', $manifest);
+        PackChecksums::write($root);
+
+        return ['manifest' => $manifest, 'counts' => $counts];
+    }
+
+    /**
+     * Build a ZIP and return its path.
+     *
+     * @return array{path: string, manifest: array<string, mixed>, counts: array<string, int>}
+     */
+    public function exportZip(string $zipPath, ExportScope $scope, ?string $label = null): array
+    {
+        $work = $this->tempDirectory('site-pack-export-');
+
+        try {
+            $result = $this->exportToDirectory($work, $scope, $label);
+            $this->zip($work, $zipPath);
+
+            return ['path' => $zipPath, ...$result];
+        } finally {
+            File::deleteDirectory($work);
+        }
+    }
+
+    public function importFromDirectory(string $root, ImportOptions $options): ImportReport
+    {
+        $report = new ImportReport;
+
+        if (! is_dir($root . '/packages/' . self::MODULE_KEY)) {
+            $report->error('Il pacchetto non contiene la cartella packages/' . self::MODULE_KEY . ': non è un pacchetto VoodBuilder.');
+
+            return $report;
+        }
+
+        $this->verifyChecksums($root, $report);
+
+        $reader = new DirectoryPackageReader($root . '/packages/' . self::MODULE_KEY);
+
+        foreach ($this->registry->ordered() as $module) {
+            if (! $reader->has($module->file())) {
+                continue;
+            }
+
+            if ($options->unitKeys !== null && $options->unitKeysFor($module->key()) === []) {
+                continue;
+            }
+
+            $module->import($reader, $options, $report);
+        }
+
+        return $report;
+    }
+
+    public function importZip(string $zipPath, ImportOptions $options): ImportReport
+    {
+        if (! is_file($zipPath)) {
+            $report = new ImportReport;
+            $report->error("Pacchetto non trovato: {$zipPath}");
+
+            return $report;
+        }
+
+        $work = $this->tempDirectory('site-pack-import-');
+
+        try {
+            $this->unzip($zipPath, $work);
+
+            return $this->importFromDirectory($work, $options);
+        } finally {
+            File::deleteDirectory($work);
+        }
+    }
+
+    /**
+     * Destination used by the CLI/UI when no path is given.
+     */
+    public function defaultDirectory(): string
+    {
+        $configured = (string) config('voodbuilder.site_packs.directory', 'voodbuilder/site-packs');
+
+        return str_starts_with($configured, '/')
+            ? $configured
+            : storage_path('app/' . trim($configured, '/'));
+    }
+
+    public function defaultZipPath(?string $label = null): string
+    {
+        $slug = $label === null || $label === ''
+            ? 'site'
+            : preg_replace('/[^a-z0-9]+/i', '-', $label);
+
+        return $this->defaultDirectory() . '/voodbuilder-' . trim((string) $slug, '-') . '-' . now()->format('Ymd-His') . '.zip';
+    }
+
+    /**
+     * @return list<SitePackUnit>
+     */
+    public function units(?string $search = null, int $limit = 50): array
+    {
+        return $this->registry->units($search, $limit);
+    }
+
+    /**
+     * @param  array<string, int>  $counts
+     * @return array<string, mixed>
+     */
+    private function manifest(ExportScope $scope, array $counts, ?string $label): array
+    {
+        $modules = [];
+
+        foreach ($this->registry->ordered() as $module) {
+            $modules[] = [
+                'key' => $module->key(),
+                'label' => $module->label(),
+                'file' => $module->file(),
+                'count' => $counts[$module->key()] ?? 0,
+                'dependencies' => $module->dependencies(),
+            ];
+        }
+
+        return [
+            'format' => self::FORMAT,
+            'format_version' => self::FORMAT_VERSION,
+            'generator' => 'voodflow/voodbuilder',
+            'generator_version' => $this->version(),
+            'created_at' => now()->toIso8601String(),
+            'label' => $label,
+            'scope' => ['modules' => [self::MODULE_KEY], 'units' => $scope->unitKeys],
+            'source' => [
+                'app_name' => (string) config('app.name'),
+                'app_url' => (string) config('app.url'),
+                'locale' => (string) config('app.locale'),
+            ],
+            'packages' => [[
+                'key' => self::MODULE_KEY,
+                'label' => 'Voodbuilder',
+                'version' => (string) 1,
+                'dependencies' => [],
+                'selective' => $scope->isSelective(),
+                'unit_keys' => $scope->unitKeys,
+            ]],
+            'media' => [
+                'included' => false,
+                'reference_count' => 0,
+                'bridge' => null,
+            ],
+            self::MODULE_KEY => [
+                'format' => self::SITE_PACK_FORMAT,
+                'format_version' => self::FORMAT_VERSION,
+                'modules' => $modules,
+            ],
+        ];
+    }
+
+    private function verifyChecksums(string $root, ImportReport $report): void
+    {
+        $path = $root . '/checksums.json';
+
+        if (! is_file($path)) {
+            return;
+        }
+
+        /** @var array<string, string> $expected */
+        $expected = json_decode((string) file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
+
+        if (! is_array($expected)) {
+            return;
+        }
+
+        $failed = PackChecksums::verify($root, $expected);
+
+        if ($failed !== []) {
+            $report->warning('Checksum non corrispondenti per: ' . implode(', ', array_slice($failed, 0, 5)));
+        }
+    }
+
+    private function version(): string
+    {
+        return class_exists(VoodbuilderPackageVersion::class)
+            ? VoodbuilderPackageVersion::current()
+            : 'unknown';
+    }
+
+    private function tempDirectory(string $prefix): string
+    {
+        $path = storage_path('framework/cache/' . $prefix . bin2hex(random_bytes(6)));
+        File::ensureDirectoryExists($path);
+
+        return $path;
+    }
+
+    private function zip(string $sourceDir, string $zipPath): void
+    {
+        File::ensureDirectoryExists(dirname($zipPath));
+
+        if (is_file($zipPath)) {
+            File::delete($zipPath);
+        }
+
+        $zip = new ZipArchive;
+
+        if ($zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+            throw new RuntimeException("Unable to create zip [{$zipPath}].");
+        }
+
+        $iterator = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($sourceDir, RecursiveDirectoryIterator::SKIP_DOTS),
+        );
+
+        /** @var SplFileInfo $file */
+        foreach ($iterator as $file) {
+            if (! $file->isFile()) {
+                continue;
+            }
+
+            $absolute = $file->getPathname();
+            $relative = ltrim(str_replace('\\', '/', substr($absolute, strlen(rtrim($sourceDir, DIRECTORY_SEPARATOR)))), '/');
+            $zip->addFile($absolute, $relative);
+        }
+
+        $zip->close();
+    }
+
+    private function unzip(string $zipPath, string $targetDir): void
+    {
+        File::ensureDirectoryExists($targetDir);
+
+        $zip = new ZipArchive;
+
+        if ($zip->open($zipPath) !== true) {
+            throw new RuntimeException("Unable to open zip [{$zipPath}].");
+        }
+
+        $zip->extractTo($targetDir);
+        $zip->close();
+    }
+}

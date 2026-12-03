@@ -7,6 +7,7 @@ namespace Voodflow\Voodbuilder;
 use Filament\Contracts\Plugin;
 use Filament\Panel;
 use Voodflow\Voodbuilder\Filament\Livewire\AdminDatabaseNotifications;
+use Voodflow\Voodbuilder\Filament\Pages\SitePackPage;
 use Voodflow\Voodbuilder\Filament\Pages\ThemeStudioPage;
 use Voodflow\Voodbuilder\Filament\Pages\VoodbuilderSettingsPage;
 use Voodflow\Voodbuilder\Filament\Resources\ChromeLayoutResource;
@@ -60,6 +61,7 @@ class VoodbuilderPlugin implements Plugin
             ->pages([
                 ThemeStudioPage::class,
                 VoodbuilderSettingsPage::class,
+                ...(config('voodbuilder.site_packs.enabled', true) ? [SitePackPage::class] : []),
             ])
             ->databaseNotifications(livewireComponent: AdminDatabaseNotifications::class);
     }

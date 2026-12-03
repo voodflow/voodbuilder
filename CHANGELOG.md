@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.24.0] - 2026-12-03
+
+### Added
+
+- Site packs move an authored site from a local install to production without a database dump. `voodbuilder:site-export` writes a ZIP with a manifest, checksums, one JSON file per entity family (layouts, sub-theme settings, menus and their nested items, pages with their full builder payload, custom fonts, API data sources, page templates, model integrations, popups, components, global classes) and the binary webfont files. Entities are addressed by natural keys (`pages:home@it`, `menus:main@it`, `fonts:poppins`, `components:Hero|General`), not auto-increment ids, so the same pack applies to a database that never saw the source rows.
+- `voodbuilder:site-import` accepts `--mode=skip|update|duplicate`, `--units=` for a granular import and `--dry-run` to report what would change without writing. Rows the pack does not carry are never deleted, a destination home page is never silently replaced, a page whose chrome layout is missing in the pack is imported without the reference and a warning, and API tokens/passwords are stripped on export and preserved on import, so a pack is safe to commit to an artifact store.
+- The Filament page "Site pack" (`admin/voodbuilder/site-pack`) runs the same importer from the panel: upload a ZIP, preview the row counts and messages, then apply it. It lives behind the same permission as the VoodBuilder settings page and is disabled with `voodbuilder.site_packs.enabled = false`.
+- When `voodflow/vportable` is installed the same registry is exposed as a `PortableModule`, so packs interoperate with the other portable Voodflow packages.
+
 ## [1.23.4] - 2026-12-03
 
 ### Fixed

@@ -29,6 +29,9 @@ use Voodflow\Voodbuilder\Console\InstallFontCommand;
 use Voodflow\Voodbuilder\Console\MakeSubThemeCommand;
 use Voodflow\Voodbuilder\Console\SeedDemoLandingCommand;
 use Voodflow\Voodbuilder\Console\SeedMarketingSiteCommand;
+use Voodflow\Voodbuilder\Console\SiteExportCommand;
+use Voodflow\Voodbuilder\Console\SiteImportCommand;
+use Voodflow\Voodbuilder\Console\SiteUnitsCommand;
 use Voodflow\Voodbuilder\Console\SubThemeCommand;
 use Voodflow\Voodbuilder\Console\SyncNpmDepsCommand;
 use Voodflow\Voodbuilder\Console\SyncThemeStylesheetImportsCommand;
@@ -71,6 +74,10 @@ use Voodflow\Voodbuilder\Policies\ChromeLayoutPolicy;
 use Voodflow\Voodbuilder\Policies\ModelIntegrationPolicy;
 use Voodflow\Voodbuilder\Policies\NavigationMenuPolicy;
 use Voodflow\Voodbuilder\Policies\SitePagePolicy;
+use Voodflow\Voodbuilder\Portable\VoodbuilderPortableModule;
+use Voodflow\Voodbuilder\SitePack\SitePack;
+use Voodflow\Voodbuilder\SitePack\SitePackImporter;
+use Voodflow\Voodbuilder\SitePack\SitePackRegistry;
 use Voodflow\Voodbuilder\Support\BrandMarkAssets;
 use Voodflow\Voodbuilder\Support\ChannelStylesheetRegistry;
 use Voodflow\Voodbuilder\Support\ContentChannelRegistry;
@@ -111,6 +118,8 @@ use Voodflow\Voodbuilder\Support\SiteVisit\SiteVisitWorkflowRunner;
 use Voodflow\Voodbuilder\Support\SubThemeRegistry;
 use Voodflow\Voodbuilder\Support\VoodbuilderLandingBlocks;
 use Voodflow\Voodbuilder\Support\VoodbuilderSeo;
+use Voodflow\Vportable\Contracts\PortableModule;
+use Voodflow\Vportable\Vportable;
 
 /**
  * Package service provider: registers modules, editor routes, Filament plugin hooks, and view/config merges.
@@ -142,7 +151,10 @@ class VoodbuilderServiceProvider extends PackageServiceProvider
             ->hasCommand(SubThemeCommand::class)
             ->hasCommand(SyncThemeStylesheetImportsCommand::class)
             ->hasCommand(SyncNpmDepsCommand::class)
-            ->hasCommand(CompileThemeAssetsCommand::class);
+            ->hasCommand(CompileThemeAssetsCommand::class)
+            ->hasCommand(SiteExportCommand::class)
+            ->hasCommand(SiteImportCommand::class)
+            ->hasCommand(SiteUnitsCommand::class);
     }
 
     public function packageRegistered(): void
@@ -172,6 +184,9 @@ class VoodbuilderServiceProvider extends PackageServiceProvider
         $this->app->singleton(EditorBlockConfigRegistry::class);
         $this->app->singleton(MenuItemTypeRegistry::class);
         $this->app->singleton(ModuleRegistry::class);
+        $this->app->singleton(SitePackRegistry::class);
+        $this->app->singleton(SitePack::class);
+        $this->app->singleton(SitePackImporter::class);
         $this->app->singleton(FontCatalog::class);
         $this->app->singleton(ReservedPathRegistry::class);
         $this->app->singleton(ReadingPreviewRegistry::class);
@@ -235,6 +250,7 @@ class VoodbuilderServiceProvider extends PackageServiceProvider
         $this->registerSiteVisitRoutes();
         $this->registerInternalModules();
         $this->app->make(ModuleRegistry::class)->boot();
+        $this->registerPortableModule();
 
         if (class_exists(VoodbuilderVoodflowServiceProvider::class)) {
             $this->app->register(VoodbuilderVoodflowServiceProvider::class);
@@ -308,6 +324,37 @@ class VoodbuilderServiceProvider extends PackageServiceProvider
 
         // Media list/upload/replace/galleries belong to whichever media package the
         // host installs; see ensureMediaRuntime().
+    }
+
+    /**
+     * Expose the site pack as a Vportable module when the plugin is installed.
+     *
+     * Resolved lazily by class name: VoodBuilder has no compile-time dependency
+     * on voodflow/vportable.
+     */
+    protected function registerPortableModule(): void
+    {
+        if (! class_exists(Vportable::class)
+            || ! interface_exists(PortableModule::class)) {
+            return;
+        }
+
+        try {
+            $registry = Vportable::registry();
+
+            if ($registry->has('voodbuilder')) {
+                return;
+            }
+
+            Vportable::register(
+                new VoodbuilderPortableModule(
+                    $this->app->make(SitePackRegistry::class),
+                ),
+            );
+        } catch (\Throwable) {
+            // Vportable not booted yet, disabled, or a previous boot registered
+            // the module: a site pack must never break the application boot.
+        }
     }
 
     /**
