@@ -150,7 +150,10 @@ class SitePackPage extends Page
     {
         abort_unless(static::canAccess(), 403);
 
-        $state = $this->form->getState();
+        // Raw state, not `getState()`: that validates the whole form, and the
+        // import tab's required upload would block every export. Export has
+        // nothing to validate beyond the label, which the field already caps.
+        $state = (array) $this->form->getRawState();
 
         /** @var array<string, mixed> $groups */
         $groups = (array) ($state['export_units'] ?? []);

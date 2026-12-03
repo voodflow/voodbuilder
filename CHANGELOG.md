@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.25.1] - 2026-12-03
+
+### Fixed
+
+- Exporting from the panel failed silently, with no archive and no message, because the export action read the form through `getState()`: that validates the whole schema, and the import tab's required upload made every export fail validation. Export now reads the raw state, so it validates nothing it does not own.
+
 ## [1.25.0] - 2026-12-03
 
 ### Changed
