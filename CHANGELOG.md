@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.27.0] - 2026-12-04
+
+### Changed
+
+- The "Site pack" page is rebuilt as a plain Livewire screen with its own stylesheet instead of a Filament schema: a segmented Esporta/Importa switch, one compact card per module with real checkboxes, a sticky summary that carries the primary action, a dropzone for the archive and a report band. It no longer depends on utility classes the host panel may not have compiled, so it renders the same on any admin build.
+- The preview says it is a preview. The report band turns amber and reads "Anteprima — nessuna modifica scritta", followed by the numbers a real import would produce, instead of the neutral counter list that made a dry run look applied.
+- The import tab shows the uploaded archive, the units it really carries and a segmented conflict mode; the unit cards themselves are the same native checkboxes as the export side.
+- Unit lists scroll inside their card, filter themselves after eight rows and expose "tutte / nessuna" per module, so a site with popular pages does not push the action off screen.
+- Removed the "dry run" toggle: the page now has an explicit "Anteprima (dry run)" action, and a switch that duplicates the same decision only invited mistakes.
+
 ## [1.26.1] - 2026-12-04
 
 ### Fixed
