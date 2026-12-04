@@ -99,7 +99,7 @@
         .vsp-btn-ghost { background: transparent; border-color: var(--vsp-line); color: var(--vsp-ink); }
         .vsp-btn-ghost:not(:disabled):hover { background: var(--vsp-surface); }
         .vsp-btn-block { width: 100%; }
-        .vsp-btn-icon { width: 1rem; height: 1rem; }
+        .vsp-btn-icon { display: inline-flex; align-items: center; justify-content: center; width: 1rem; height: 1rem; }
         .vsp-spin { display: inline-block; width: 1rem; height: 1rem; border: 2px solid currentColor; border-right-color: transparent; border-radius: 999px; animation: vsp-spin .6s linear infinite; }
         @keyframes vsp-spin { to { transform: rotate(360deg); } }
 
@@ -127,6 +127,14 @@
         /* Empty state */
         .vsp-empty { display: flex; flex-direction: column; align-items: center; gap: .4rem; padding: 1.6rem; border: 1px dashed var(--vsp-line); border-radius: var(--vsp-radius); color: var(--vsp-muted); font-size: .83rem; text-align: center; }
         .vsp-empty-icon { width: 1.5rem; height: 1.5rem; }
+
+        .vsp-last { display: flex; align-items: flex-start; gap: .5rem; padding: .6rem .7rem; border-radius: 10px; background: var(--vsp-surface); border: 1px solid var(--vsp-line-soft); }
+        .vsp-last.is-preview { border-color: color-mix(in oklab, #f59e0b 45%, transparent); background: color-mix(in oklab, #f59e0b 10%, transparent); }
+        .vsp-last.is-applied { border-color: color-mix(in oklab, #10b981 45%, transparent); background: color-mix(in oklab, #10b981 10%, transparent); }
+        .vsp-dot { flex: none; width: 8px; height: 8px; margin-top: .35rem; border-radius: 999px; background: var(--vsp-muted); }
+        .vsp-last.is-preview .vsp-dot { background: #d97706; }
+        .vsp-last.is-applied .vsp-dot { background: #059669; }
+        .vsp-last-title { margin: 0 0 .1rem; font-size: .76rem; font-weight: 650; }
 
         /* Report */
         .vsp-report { background: var(--vsp-card); border: 1px solid var(--vsp-line-soft); border-left-width: 3px; border-radius: var(--vsp-radius); overflow: hidden; }
@@ -360,6 +368,29 @@
                     </button>
 
                     <p class="vsp-hint">{{ __('voodbuilder::admin.site_pack.preview_help') }}</p>
+
+                    @if (is_array($report))
+                        <div @class(['vsp-last', 'is-preview' => $reportIsPreview, 'is-applied' => ! $reportIsPreview])>
+                            <span class="vsp-dot"></span>
+
+                            <div>
+                                <p class="vsp-last-title">
+                                    {{ $reportIsPreview
+                                        ? __('voodbuilder::admin.site_pack.report_preview_title')
+                                        : __('voodbuilder::admin.site_pack.report_applied_title') }}
+                                </p>
+
+                                <p class="vsp-hint">
+                                    {{ __('voodbuilder::admin.site_pack.summary', [
+                                        'created' => $report['created'] ?? 0,
+                                        'updated' => $report['updated'] ?? 0,
+                                        'skipped' => $report['skipped'] ?? 0,
+                                        'failed' => $report['failed'] ?? 0,
+                                    ]) }}
+                                </p>
+                            </div>
+                        </div>
+                    @endif
                 </div>
             </aside>
         </div>

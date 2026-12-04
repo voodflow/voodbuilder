@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.27.1] - 2026-12-04
+
+### Changed
+
+- The import tab repeats the outcome of the last run next to the buttons, coloured amber for a preview and green for an applied pack, so the dry run is visible without scrolling to the report band.
+
 ## [1.27.0] - 2026-12-04
 
 ### Changed
