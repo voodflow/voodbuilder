@@ -7,20 +7,23 @@ namespace Voodflow\Voodbuilder\Filament\Pages;
 use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\FileUpload;
-use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Toggle;
+use Filament\Forms\Components\ToggleButtons;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Actions;
+use Filament\Schemas\Components\Callout;
+use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\EmbeddedSchema;
 use Filament\Schemas\Components\Form;
-use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\Alignment;
+use Filament\Support\Enums\VerticalAlignment;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
@@ -41,10 +44,12 @@ use Voodflow\Voodbuilder\Support\AdminAuthorization;
  * and downloads it from the browser; import applies such a ZIP on the target
  * install, previewing the result first.
  *
- * Both directions share the same selection model: the units are checkboxes in
- * one collapsible section per entity module, and **no selection means
- * everything**. That keeps the common case (a full pack) a single click while
- * still allowing a point export/import of a single page or menu.
+ * Both directions share the same selection model: the units are plain
+ * checkbox lists, one per entity module, laid out in a grid. They carry no
+ * cards of their own so a site with a dozen modules stays a readable page
+ * instead of a stack of panels, and **no selection means everything**: that
+ * keeps the common case (a full pack) a single click while still allowing a
+ * point export/import of a single page or menu.
  *
  * @property-read Schema $form
  */
@@ -104,8 +109,17 @@ class SitePackPage extends Page
             'pack' => null,
             'mode' => ImportMode::Skip->value,
             'import_units' => [],
-            'dryRun' => true,
         ]);
+    }
+
+    public function getTitle(): string | Htmlable
+    {
+        return __('voodbuilder::admin.site_pack.title');
+    }
+
+    public function getSubheading(): string | Htmlable | null
+    {
+        return __('voodbuilder::admin.site_pack.subtitle');
     }
 
     public function defaultForm(Schema $schema): Schema
@@ -118,6 +132,7 @@ class SitePackPage extends Page
         return $schema->components([
             Tabs::make('site_pack')
                 ->persistTabInQueryString()
+                ->contained(false)
                 ->tabs([
                     $this->exportTab(),
                     $this->importTab(),
@@ -133,11 +148,6 @@ class SitePackPage extends Page
             View::make('voodbuilder::filament.pages.site-pack-report')
                 ->viewData(fn (): array => ['report' => $this->report]),
         ]);
-    }
-
-    public function getTitle(): string | Htmlable
-    {
-        return __('voodbuilder::admin.site_pack.title');
     }
 
     /**
@@ -206,14 +216,18 @@ class SitePackPage extends Page
         return Tab::make(__('voodbuilder::admin.site_pack.export_tab'))
             ->icon('heroicon-o-arrow-down-tray')
             ->schema([
-                Section::make(__('voodbuilder::admin.site_pack.export_section'))
+                Callout::make(__('voodbuilder::admin.site_pack.export_heading'))
                     ->description(__('voodbuilder::admin.site_pack.export_help'))
+                    ->icon('heroicon-o-information-circle')
+                    ->color('info'),
+                Grid::make(['default' => 1, 'md' => 2])
+                    ->schema($this->unitPickers(
+                        app(SitePack::class)->unitGroups(),
+                        'export_units',
+                        __('voodbuilder::admin.site_pack.export_empty'),
+                    )),
+                Grid::make(['default' => 1, 'md' => 2])
                     ->schema([
-                        ...$this->unitSections(
-                            app(SitePack::class)->unitGroups(),
-                            'export_units',
-                            __('voodbuilder::admin.site_pack.export_empty'),
-                        ),
                         TextInput::make('export_label')
                             ->label(__('voodbuilder::admin.site_pack.export_label'))
                             ->placeholder((string) config('app.name'))
@@ -224,89 +238,117 @@ class SitePackPage extends Page
                                 ->label(__('voodbuilder::admin.site_pack.export'))
                                 ->icon('heroicon-o-arrow-down-tray')
                                 ->action(fn (): ?BinaryFileResponse => $this->export()),
-                        ]),
+                        ])
+                            ->alignment(Alignment::End)
+                            ->verticalAlignment(VerticalAlignment::End),
                     ]),
             ]);
     }
 
     private function importTab(): Tab
     {
-        $groups = $this->importGroups();
-
         return Tab::make(__('voodbuilder::admin.site_pack.import_tab'))
             ->icon('heroicon-o-arrow-up-tray')
             ->schema([
-                Section::make(__('voodbuilder::admin.site_pack.section'))
-                    ->description(__('voodbuilder::admin.site_pack.section_help'))
-                    ->schema([
-                        FileUpload::make('pack')
-                            ->label(__('voodbuilder::admin.site_pack.file'))
-                            ->disk('local')
-                            ->directory('voodbuilder/imports')
-                            ->acceptedFileTypes([
-                                'application/zip',
-                                'application/x-zip',
-                                'application/x-zip-compressed',
-                                'application/octet-stream',
-                            ])
-                            ->maxSize((int) config('voodbuilder.site_packs.max_size', 51200))
-                            ->required()
-                            ->live()
-                            ->afterStateUpdated(function (Set $set): void {
-                                // The unit list belongs to the archive: a new
-                                // file must not keep the old selection.
-                                $set('import_units', []);
-                            }),
-                        Select::make('mode')
-                            ->label(__('voodbuilder::admin.site_pack.mode'))
-                            ->options([
-                                ImportMode::Skip->value => __('voodbuilder::admin.site_pack.mode_skip'),
-                                ImportMode::Update->value => __('voodbuilder::admin.site_pack.mode_update'),
-                                ImportMode::Duplicate->value => __('voodbuilder::admin.site_pack.mode_duplicate'),
-                            ])
-                            ->default(ImportMode::Skip->value)
-                            ->required()
-                            ->helperText(__('voodbuilder::admin.site_pack.mode_help')),
-                        Toggle::make('dryRun')
-                            ->label(__('voodbuilder::admin.site_pack.dry_run'))
-                            ->default(true)
-                            ->helperText(__('voodbuilder::admin.site_pack.dry_run_help')),
-                    ]),
-                Section::make(__('voodbuilder::admin.site_pack.units'))
-                    ->description(__('voodbuilder::admin.site_pack.units_help'))
-                    ->schema($this->unitSections(
-                        $groups,
-                        'import_units',
-                        __('voodbuilder::admin.site_pack.units_pending'),
-                    )),
+                FileUpload::make('pack')
+                    ->label(__('voodbuilder::admin.site_pack.file'))
+                    ->helperText(__('voodbuilder::admin.site_pack.section_help'))
+                    ->disk('local')
+                    ->directory('voodbuilder/imports')
+                    ->acceptedFileTypes([
+                        'application/zip',
+                        'application/x-zip',
+                        'application/x-zip-compressed',
+                        'application/octet-stream',
+                    ])
+                    ->maxSize((int) config('voodbuilder.site_packs.max_size', 51200))
+                    ->required()
+                    ->live()
+                    ->afterStateUpdated(function (Set $set): void {
+                        // The unit list belongs to the archive: a new file
+                        // must not keep the old selection.
+                        $set('import_units', []);
+                    }),
+                ToggleButtons::make('mode')
+                    ->label(__('voodbuilder::admin.site_pack.mode'))
+                    ->options([
+                        ImportMode::Skip->value => __('voodbuilder::admin.site_pack.mode_skip'),
+                        ImportMode::Update->value => __('voodbuilder::admin.site_pack.mode_update'),
+                        ImportMode::Duplicate->value => __('voodbuilder::admin.site_pack.mode_duplicate'),
+                    ])
+                    ->default(ImportMode::Skip->value)
+                    ->inline()
+                    ->required()
+                    ->helperText(__('voodbuilder::admin.site_pack.mode_help')),
+                ...$this->importUnitPickers(),
                 Actions::make([
                     Action::make('preview')
                         ->label(__('voodbuilder::admin.site_pack.preview'))
+                        ->icon('heroicon-o-eye')
                         ->color('gray')
                         ->action('preview'),
                     Action::make('import')
                         ->label(__('voodbuilder::admin.site_pack.import'))
+                        ->icon('heroicon-o-arrow-up-tray')
                         ->requiresConfirmation()
                         ->action('import'),
-                ]),
+                ])
+                    ->alignment(Alignment::End),
             ]);
     }
 
     /**
-     * One collapsible section per module, each holding its units as checkboxes.
+     * Units of the uploaded archive, when there is one to read.
      *
-     * @param  array<string, array{label: string, units: list<SitePackUnit>}>  $groups
-     * @return list<Section>
+     * @return list<Component>
      */
-    private function unitSections(array $groups, string $statePath, string $emptyMessage): array
+    private function importUnitPickers(): array
     {
+        $groups = $this->importGroups();
+
         if ($groups === []) {
             return [
-                Section::make()->description($emptyMessage),
+                Callout::make(__('voodbuilder::admin.site_pack.units_pending'))
+                    ->icon('heroicon-o-archive-box-x-mark')
+                    ->color('gray'),
             ];
         }
 
-        $sections = [];
+        return [
+            Callout::make(__('voodbuilder::admin.site_pack.units'))
+                ->description(__('voodbuilder::admin.site_pack.units_help'))
+                ->icon('heroicon-o-inbox-arrow-down')
+                ->color('info'),
+            Grid::make(['default' => 1, 'md' => 2])
+                ->schema($this->unitPickers(
+                    $groups,
+                    'import_units',
+                    __('voodbuilder::admin.site_pack.units_pending'),
+                )),
+        ];
+    }
+
+    /**
+     * One checkbox list per module, laid out by the caller in a grid.
+     *
+     * The list is the whole control: no wrapper section, no panel. The count
+     * next to the module name tells how many rows that module carries, and
+     * the search box only appears when a list is long enough to need it.
+     *
+     * @param  array<string, array{label: string, units: list<SitePackUnit>}>  $groups
+     * @return list<Component>
+     */
+    private function unitPickers(array $groups, string $statePath, string $emptyMessage): array
+    {
+        if ($groups === []) {
+            return [
+                Callout::make($emptyMessage)
+                    ->icon('heroicon-o-archive-box-x-mark')
+                    ->color('gray'),
+            ];
+        }
+
+        $pickers = [];
 
         foreach ($groups as $module => $group) {
             $options = [];
@@ -315,19 +357,17 @@ class SitePackPage extends Page
                 $options[$unit->key] = $unit->label;
             }
 
-            $sections[] = Section::make($group['label'] . ' (' . count($options) . ')')
-                ->collapsible()
-                ->collapsed()
-                ->schema([
-                    CheckboxList::make($statePath . '.' . $module)
-                        ->hiddenLabel()
-                        ->options($options)
-                        ->columns(2)
-                        ->bulkToggleable(),
-                ]);
+            $pickers[] = CheckboxList::make($statePath . '.' . $module)
+                ->label(__('voodbuilder::admin.site_pack.module_label', [
+                    'label' => $group['label'],
+                    'count' => count($options),
+                ]))
+                ->options($options)
+                ->searchable(count($options) > 8)
+                ->bulkToggleable();
         }
 
-        return $sections;
+        return $pickers;
     }
 
     /**

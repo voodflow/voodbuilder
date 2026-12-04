@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.26.0] - 2026-12-04
+
+### Changed
+
+- The "Site pack" page no longer nests cards: the tabs are uncontained, each module is a plain checkbox list laid out in a two-column grid, and the workflow notes are a single callout instead of a section header. A site with a dozen modules now reads as one page instead of a stack of panels, and the unit search box only appears on lists long enough to need it.
+- The import tab uses a segmented control for the conflict mode (skip / update / duplicate) instead of a dropdown, and drops the "dry run" toggle: it was never read by the actions, which already run a preview or an apply on their own.
+- The report under the form is rebuilt from Filament components (section, badges), so its counters and message levels are styled by the panel theme rather than by utilities the admin CSS may not compile.
+
 ## [1.25.1] - 2026-12-03
 
 ### Fixed
