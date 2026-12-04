@@ -1,7 +1,7 @@
 {{--
-    Unit picker: one compact card per module, rows are native checkboxes bound
-    to `{statePath}.{module}`. Filtering and "tutte / nessuna" are pure Alpine,
-    so they never cost a round trip; the checkbox change is what Livewire sees.
+    Unit picker: one card per module, native checkboxes bound to
+    `{statePath}.{module}`. Filtering and "tutte / nessuna" are pure Alpine, so
+    they never cost a round trip; only the checkbox change reaches Livewire.
 
     @var array<string, array{label: string, units: list<\Voodflow\Voodbuilder\SitePack\SitePackUnit>}> $groups
     @var string $statePath
@@ -14,30 +14,15 @@
         <p>{{ $empty }}</p>
     </div>
 @else
-    <div class="vsp-cards">
+    <div class="vsp-grid">
         @foreach ($groups as $module => $group)
             @php($total = count($group['units']))
 
             <section class="vsp-card" x-data="{ q: '' }" wire:key="{{ $statePath }}-{{ $module }}">
                 <header class="vsp-card-head">
-                    <div class="vsp-card-title">
-                        <h3>{{ $group['label'] }}</h3>
-                        <span class="vsp-count">{{ $total }}</span>
-                    </div>
+                    <h3>{{ $group['label'] }}</h3>
 
-                    <div class="vsp-quick">
-                        <button
-                            type="button"
-                            @click="$refs.list.querySelectorAll('input[type=checkbox]').forEach(cb => { if (! cb.checked) { cb.checked = true; cb.dispatchEvent(new Event('change', { bubbles: true })) } })"
-                        >{{ __('voodbuilder::admin.site_pack.select_all') }}</button>
-
-                        <span aria-hidden="true">·</span>
-
-                        <button
-                            type="button"
-                            @click="$refs.list.querySelectorAll('input[type=checkbox]').forEach(cb => { if (cb.checked) { cb.checked = false; cb.dispatchEvent(new Event('change', { bubbles: true })) } })"
-                        >{{ __('voodbuilder::admin.site_pack.clear_all') }}</button>
-                    </div>
+                    <span class="vsp-count">{{ $total }}</span>
                 </header>
 
                 @if ($total > 8)
@@ -74,6 +59,20 @@
                         </label>
                     @endforeach
                 </div>
+
+                <footer class="vsp-card-foot">
+                    <button
+                        type="button"
+                        @click="$refs.list.querySelectorAll('input[type=checkbox]').forEach(cb => { if (! cb.checked) { cb.checked = true; cb.dispatchEvent(new Event('change', { bubbles: true })) } })"
+                    >{{ __('voodbuilder::admin.site_pack.select_all') }}</button>
+
+                    <span aria-hidden="true">·</span>
+
+                    <button
+                        type="button"
+                        @click="$refs.list.querySelectorAll('input[type=checkbox]').forEach(cb => { if (cb.checked) { cb.checked = false; cb.dispatchEvent(new Event('change', { bubbles: true })) } })"
+                    >{{ __('voodbuilder::admin.site_pack.clear_all') }}</button>
+                </footer>
             </section>
         @endforeach
     </div>

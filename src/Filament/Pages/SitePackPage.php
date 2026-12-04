@@ -8,6 +8,7 @@ use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Contracts\View\View;
+use Livewire\Attributes\Url;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -31,8 +32,6 @@ use Voodflow\Voodbuilder\Support\AdminAuthorization;
  * the browser; import applies such a ZIP on the target install, previewing the
  * result first. **No selection means everything**, so promoting a whole site
  * stays a single click while a single page or menu can still be moved alone.
- *
- * @property-read list<string> $exportKeys
  */
 class SitePackPage extends Page
 {
@@ -50,8 +49,10 @@ class SitePackPage extends Page
      * Active tab: `export` or `import`.
      *
      * It lives on the component, not in Alpine: a Livewire re-render after a
-     * preview would otherwise flip the operator back to the export tab.
+     * preview would otherwise flip the operator back to the export tab, and
+     * the query string keeps the tab when the page is reloaded.
      */
+    #[Url(as: 'tab')]
     public string $tab = 'export';
 
     /**
@@ -113,13 +114,16 @@ class SitePackPage extends Page
     public function mount(): void
     {
         abort_unless(static::canAccess(), 403);
-
-        $this->tab = request()->query('tab') === 'import' ? 'import' : 'export';
     }
 
     public function getTitle(): string | Htmlable
     {
         return __('voodbuilder::admin.site_pack.title');
+    }
+
+    public function getSubheading(): string | Htmlable | null
+    {
+        return __('voodbuilder::admin.site_pack.subtitle');
     }
 
     /**

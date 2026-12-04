@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.28.0] - 2026-12-04
+
+### Changed
+
+- The "Site pack" screen is now a regular Filament page: it renders through `<x-filament-panels::page>`, so it gets the panel header, the breadcrumbs and the standard content padding instead of a bare view stuck to the top edge. The title and the subtitle come from the page class, and the Esporta/Importa switch uses Filament's own tabs.
+- Units are laid out in two fixed columns on desktop and one on mobile: one row of cards no longer shrinks every module into a narrow strip as new ones are registered.
+- Module titles, unit labels and keys are back to readable sizes, and "tutte / nessuna" moved from the card header into the card footer, which was crowding the title on smaller widths.
+- The pack itself ("Il pacchetto", the label field and the download button) is no longer a sidebar pinned to the right: it is a full-width bar under the modules that stays reachable while scrolling, with the same treatment on the import side for Anteprima/Importa and the outcome of the last run.
+- The tab is kept in the query string (`?tab=import`), so a reload or a shared link opens the same direction.
+
 ## [1.27.1] - 2026-12-04
 
 ### Changed
