@@ -31,7 +31,7 @@
         </x-filament::section>
 
         @if ($messages !== [])
-            <div class="mt-4">
+            <div class="mt-6">
                 <x-filament::section
                     :heading="__('voodbuilder::admin.site_pack.messages_heading')"
                     icon="heroicon-o-chat-bubble-left-ellipsis"

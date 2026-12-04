@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.26.1] - 2026-12-04
+
+### Fixed
+
+- The report messages block uses spacing classes the panel theme actually compiles, so the counters and the log keep their rhythm on a stock admin build.
+
 ## [1.26.0] - 2026-12-04
 
 ### Changed
