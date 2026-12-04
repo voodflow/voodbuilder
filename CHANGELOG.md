@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.28.1] - 2026-12-04
+
+### Added
+
+- Site packs now carry **referenced media** (vmedia UUIDs found in pages, layouts, templates, components and popups) plus branding assets from settings (logo, favicon, SEO image). Import restores vault rows with stable UUIDs and rewrites `src` on builder HTML to the target install URLs. Without vmedia the pack still builds and import warns instead of failing.
+
+### Fixed
+
+- Importing settings in Skip mode left theme presets in the pack but did not assign them: null / empty / default `site` theme keys are treated as unset, the settings cache is cleared after write, and an `active_theme_preset_id` present in the pack is applied through `ThemePresetManager`.
+
 ## [1.28.0] - 2026-12-04
 
 ### Changed

@@ -8,6 +8,7 @@ use Voodflow\Voodbuilder\SitePack\ExportScope as SiteExportScope;
 use Voodflow\Voodbuilder\SitePack\ImportMode as SiteImportMode;
 use Voodflow\Voodbuilder\SitePack\ImportOptions as SiteImportOptions;
 use Voodflow\Voodbuilder\SitePack\ImportReport as SiteImportReport;
+use Voodflow\Voodbuilder\SitePack\MediaReferenceScanner;
 use Voodflow\Voodbuilder\SitePack\SitePackRegistry;
 use Voodflow\Vportable\Contracts\PortableModule;
 use Voodflow\Vportable\Support\ExportScope;
@@ -98,7 +99,12 @@ final class VoodbuilderPortableModule implements PortableModule
 
     public function collectMediaReferences(?ExportScope $scope = null): array
     {
-        return [];
+        $units = $scope?->unitKeysFor($this->key());
+        $siteScope = $units === null
+            ? SiteExportScope::all()
+            : SiteExportScope::forUnits($units);
+
+        return (new MediaReferenceScanner)->collectUuids($siteScope);
     }
 
     public function listUnits(?string $search = null, int $limit = 50): array

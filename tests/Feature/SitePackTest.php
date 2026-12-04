@@ -7,6 +7,10 @@ namespace Voodflow\Voodbuilder\Tests\Feature;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Voodflow\Vmedia\Models\MediaGallery;
+use Voodflow\Vmedia\Models\MediaItem;
+use Voodflow\Vmedia\Models\MediaVault;
 use Voodflow\Voodbuilder\Enums\PageBuilder;
 use Voodflow\Voodbuilder\Models\ChromeLayout;
 use Voodflow\Voodbuilder\Models\CustomFont;
@@ -23,6 +27,7 @@ use Voodflow\Voodbuilder\SitePack\SitePack;
 use Voodflow\Voodbuilder\SitePack\SitePackExporter;
 use Voodflow\Voodbuilder\SitePack\SitePackImporter;
 use Voodflow\Voodbuilder\SitePack\SitePackRegistry;
+use Voodflow\Voodbuilder\Support\ThemePresetManager;
 use Voodflow\Voodbuilder\Tests\TestCase;
 
 class SitePackTest extends TestCase
@@ -272,6 +277,108 @@ class SitePackTest extends TestCase
         $this->assertArrayNotHasKey('menus', $result['counts']);
     }
 
+    public function test_referenced_media_travel_with_the_pack_and_rewrite_src_on_import(): void
+    {
+        $this->seedSite();
+
+        $media = $this->storeVaultImage('hero.jpg', 'fake-jpeg-bytes');
+        $uuid = (string) $media->uuid;
+        $sourceUrl = 'https://source.example/storage/old/' . $uuid . '/hero.jpg';
+
+        SitePage::query()->where('slug', 'home')->update([
+            'builder_payload' => [
+                'html' => '<img src="' . $sourceUrl . '" data-vb-media-uuid="' . $uuid . '" alt="Hero">',
+                'css' => '',
+                'js' => '',
+            ],
+        ]);
+
+        $work = $this->workspace . '/with-media';
+        $result = $this->sitePack()->exportToDirectory($work, ExportScope::all());
+
+        $this->assertTrue($result['manifest']['media']['included']);
+        $this->assertSame(1, $result['manifest']['media']['reference_count']);
+        $this->assertSame('vmedia', $result['manifest']['media']['bridge']);
+        $this->assertFileExists($work . '/media/catalog.json');
+
+        /** @var array{items: list<array{uuid: string, pack_path: string}>} $catalog */
+        $catalog = json_decode((string) file_get_contents($work . '/media/catalog.json'), true);
+        $this->assertCount(1, $catalog['items']);
+        $this->assertSame($uuid, $catalog['items'][0]['uuid']);
+        $this->assertFileExists($work . '/' . $catalog['items'][0]['pack_path']);
+
+        $zip = $this->workspace . '/with-media.zip';
+        $this->sitePack()->exportZip($zip, ExportScope::all());
+
+        $this->wipeContent();
+        MediaItem::query()->forceDelete();
+
+        $report = $this->sitePack()->importZip($zip, new ImportOptions);
+        $this->assertTrue($report->ok());
+
+        $restored = MediaItem::query()->where('uuid', $uuid)->first();
+        $this->assertNotNull($restored);
+
+        $expectedUrl = Storage::disk((string) $restored->disk)->url($restored->getKey() . '/' . $restored->file_name);
+        $html = (string) (SitePage::query()->where('slug', 'home')->value('builder_payload')['html'] ?? '');
+        $this->assertStringContainsString('data-vb-media-uuid="' . $uuid . '"', $html);
+        $this->assertStringContainsString($expectedUrl, $html);
+        $this->assertStringNotContainsString($sourceUrl, $html);
+    }
+
+    public function test_skip_mode_still_applies_the_active_theme_preset_from_the_pack(): void
+    {
+        $this->seedSite();
+
+        $preset = [
+            'schema' => 'voodbuilder-theme-preset/1',
+            'id' => 'led-brand',
+            'label' => 'LED Brand',
+            'description' => null,
+            'site_pages_theme' => 'docs',
+            'channel_themes' => [],
+            'colors' => [],
+            'bundled' => false,
+        ];
+
+        VoodbuilderSettings::query()->firstOrFail()->update([
+            'data' => [
+                'site_title' => 'LED Site',
+                'theme_mode' => 'light',
+                'sub_theme' => 'docs',
+                'theme_presets' => [$preset],
+                'active_theme_preset_id' => 'led-brand',
+                'sub_theme_colors' => [],
+                'content_channel_sub_themes' => [],
+            ],
+        ]);
+        VoodbuilderSettings::clearCache();
+
+        $zip = $this->workspace . '/theme.zip';
+        $this->sitePack()->exportZip($zip, ExportScope::forUnits(['settings:site']));
+
+        // Target already has the default settings shape (keys present, theme unset).
+        VoodbuilderSettings::query()->delete();
+        VoodbuilderSettings::query()->create([
+            'data' => array_merge(VoodbuilderSettings::defaults(), [
+                'site_title' => 'Locale',
+            ]),
+        ]);
+        VoodbuilderSettings::clearCache();
+
+        $this->assertSame('site', VoodbuilderSettings::get('sub_theme'));
+        $this->assertNull(VoodbuilderSettings::get('active_theme_preset_id'));
+
+        $this->sitePack()->importZip($zip, new ImportOptions(mode: ImportMode::Skip));
+        VoodbuilderSettings::clearCache();
+
+        $this->assertSame('led-brand', VoodbuilderSettings::get('active_theme_preset_id'));
+        $this->assertSame('docs', VoodbuilderSettings::get('sub_theme'));
+        $this->assertNotNull(ThemePresetManager::find('led-brand'));
+        // Skip keeps unrelated local keys.
+        $this->assertSame('Locale', VoodbuilderSettings::get('site_title'));
+    }
+
     private function seedSite(): void
     {
         $layout = ChromeLayout::query()->create([
@@ -379,5 +486,37 @@ class SitePackTest extends TestCase
     private function sitePack(): SitePack
     {
         return new SitePack(new SitePackRegistry);
+    }
+
+    private function storeVaultImage(string $fileName, string $bytes): MediaItem
+    {
+        $vault = MediaVault::current();
+        MediaGallery::default();
+
+        $uuid = (string) Str::uuid();
+        $relative = $vault->getKey() . '/' . $fileName;
+        Storage::disk('public')->put($relative, $bytes);
+
+        $media = new MediaItem;
+        $media->forceFill([
+            'model_type' => $vault->getMorphClass(),
+            'model_id' => $vault->getKey(),
+            'uuid' => $uuid,
+            'collection_name' => MediaGallery::COLLECTION_IMAGES,
+            'name' => pathinfo($fileName, PATHINFO_FILENAME),
+            'file_name' => $fileName,
+            'mime_type' => 'image/jpeg',
+            'disk' => 'public',
+            'conversions_disk' => 'public',
+            'size' => strlen($bytes),
+            'manipulations' => [],
+            'custom_properties' => [],
+            'generated_conversions' => [],
+            'responsive_images' => [],
+            'order_column' => 1,
+        ]);
+        $media->save();
+
+        return $media->fresh();
     }
 }

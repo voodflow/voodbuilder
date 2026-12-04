@@ -12,16 +12,33 @@ use Voodflow\Voodbuilder\SitePack\ImportOptions;
 use Voodflow\Voodbuilder\SitePack\ImportReport;
 use Voodflow\Voodbuilder\SitePack\SitePackModule;
 use Voodflow\Voodbuilder\SitePack\SitePackUnit;
+use Voodflow\Voodbuilder\Support\SubThemeResolver;
+use Voodflow\Voodbuilder\Support\ThemePresetManager;
 
 /**
  * Global site settings (title, brand, toggles, typography…).
  *
  * Single row, stable unit key `site`. Import **merges** instead of replacing:
  * a local key unknown to the pack is preserved, and in Skip mode only missing
- * keys are added.
+ * keys are added — except theme assignment keys, which treat null / empty /
+ * default `site` as unset so a pack can actually activate its preset.
  */
 final class SettingsModule extends SitePackModule
 {
+    /**
+     * Keys that carry the active theme. Skip mode must not treat a seeded
+     * null/`site`/[] as "already configured".
+     *
+     * @var list<string>
+     */
+    private const THEME_ASSIGNMENT_KEYS = [
+        'sub_theme',
+        'content_channel_sub_themes',
+        'sub_theme_colors',
+        'theme_presets',
+        'active_theme_preset_id',
+    ];
+
     public function key(): string
     {
         return 'settings';
@@ -90,6 +107,9 @@ final class SettingsModule extends SitePackModule
                 } else {
                     $record->fill($attributes)->save();
                 }
+
+                VoodbuilderSettings::clearCache();
+                $this->applyActivePreset($merged, $report);
             }
 
             $changed ? $report->updated++ : $report->skipped++;
@@ -116,6 +136,12 @@ final class SettingsModule extends SitePackModule
     private function addMissing(array $current, array $incoming): array
     {
         foreach ($incoming as $key => $value) {
+            if ($this->isThemeAssignmentKey((string) $key) && $this->themeValueIsUnset($current[$key] ?? null, (string) $key)) {
+                $current[$key] = $value;
+
+                continue;
+            }
+
             if (! array_key_exists($key, $current)) {
                 $current[$key] = $value;
 
@@ -148,5 +174,50 @@ final class SettingsModule extends SitePackModule
         }
 
         return $current;
+    }
+
+    private function isThemeAssignmentKey(string $key): bool
+    {
+        return in_array($key, self::THEME_ASSIGNMENT_KEYS, true);
+    }
+
+    private function themeValueIsUnset(mixed $value, string $key): bool
+    {
+        if ($value === null || $value === '') {
+            return true;
+        }
+
+        if (is_array($value) && $value === []) {
+            return true;
+        }
+
+        if ($key === 'sub_theme' && is_string($value) && $value === SubThemeResolver::SITE) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  array<string, mixed>  $merged
+     */
+    private function applyActivePreset(array $merged, ImportReport $report): void
+    {
+        $presetId = $merged['active_theme_preset_id'] ?? null;
+
+        if (! is_string($presetId) || $presetId === '') {
+            return;
+        }
+
+        $preset = ThemePresetManager::find($presetId);
+
+        if ($preset === null) {
+            $report->warning("Preset tema [{$presetId}] non trovato dopo l'import settings: assegnazione saltata.");
+
+            return;
+        }
+
+        ThemePresetManager::apply($preset);
+        $report->info("Preset tema [{$preset->label}] applicato.");
     }
 }

@@ -63,7 +63,8 @@ final class SitePack
             $counts[$module->key()] = $module->export($writer, $scope);
         }
 
-        $manifest = $this->manifest($scope, $counts, $label);
+        $media = (new SitePackMedia)->export($root, $scope);
+        $manifest = $this->manifest($scope, $counts, $label, $media);
 
         (new DirectoryPackageWriter($root))->putJson('manifest.json', $manifest);
         PackChecksums::write($root);
@@ -102,6 +103,11 @@ final class SitePack
 
         $this->verifyChecksums($root, $report);
 
+        $media = new SitePackMedia;
+
+        // Vault media first so UUID-stable rows exist before content rewrite.
+        $media->import($root, $options, $report);
+
         $reader = new DirectoryPackageReader($root . '/packages/' . self::MODULE_KEY);
 
         foreach ($this->registry->ordered() as $module) {
@@ -115,6 +121,9 @@ final class SitePack
 
             $module->import($reader, $options, $report);
         }
+
+        // Branding + remap `src` after entity rows (and settings) are in place.
+        $media->finalize($root, $options, $report);
 
         return $report;
     }
@@ -253,9 +262,10 @@ final class SitePack
 
     /**
      * @param  array<string, int>  $counts
+     * @param  array{included: bool, reference_count: int, bridge: ?string, branding_count?: int}  $media
      * @return array<string, mixed>
      */
-    private function manifest(ExportScope $scope, array $counts, ?string $label): array
+    private function manifest(ExportScope $scope, array $counts, ?string $label, array $media = []): array
     {
         $modules = [];
 
@@ -291,9 +301,10 @@ final class SitePack
                 'unit_keys' => $scope->unitKeys,
             ]],
             'media' => [
-                'included' => false,
-                'reference_count' => 0,
-                'bridge' => null,
+                'included' => (bool) ($media['included'] ?? false),
+                'reference_count' => (int) ($media['reference_count'] ?? 0),
+                'bridge' => $media['bridge'] ?? null,
+                'branding_count' => (int) ($media['branding_count'] ?? 0),
             ],
             self::MODULE_KEY => [
                 'format' => self::SITE_PACK_FORMAT,
