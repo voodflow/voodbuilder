@@ -58,6 +58,7 @@ use Voodflow\Voodbuilder\Licensing\EntitlementProviderFactory;
 use Voodflow\Voodbuilder\Livewire\AccountSettings;
 use Voodflow\Voodbuilder\Livewire\SiteNotificationBell;
 use Voodflow\Voodbuilder\Models\ChromeLayout;
+use Voodflow\Voodbuilder\Models\CustomFont;
 use Voodflow\Voodbuilder\Models\ModelIntegration;
 use Voodflow\Voodbuilder\Models\NavigationMenu;
 use Voodflow\Voodbuilder\Models\SitePage;
@@ -71,6 +72,7 @@ use Voodflow\Voodbuilder\Modules\Pages\PagesModule;
 use Voodflow\Voodbuilder\Modules\Templates\TemplatesModule;
 use Voodflow\Voodbuilder\Modules\Themes\ThemesModule;
 use Voodflow\Voodbuilder\Policies\ChromeLayoutPolicy;
+use Voodflow\Voodbuilder\Policies\CustomFontPolicy;
 use Voodflow\Voodbuilder\Policies\ModelIntegrationPolicy;
 use Voodflow\Voodbuilder\Policies\NavigationMenuPolicy;
 use Voodflow\Voodbuilder\Policies\SitePagePolicy;
@@ -211,6 +213,7 @@ class VoodbuilderServiceProvider extends PackageServiceProvider
         Gate::policy(SitePage::class, SitePagePolicy::class);
         Gate::policy(NavigationMenu::class, NavigationMenuPolicy::class);
         Gate::policy(ChromeLayout::class, ChromeLayoutPolicy::class);
+        Gate::policy(CustomFont::class, CustomFontPolicy::class);
         Gate::policy(ModelIntegration::class, ModelIntegrationPolicy::class);
 
         $this->ensureMediaRuntime();

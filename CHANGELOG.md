@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.28.2] - 2026-12-18
+
+### Fixed
+
+- Register a `CustomFontPolicy` for the Fonts resource. Without it Filament allowed every panel user when no policy existed, so Filament Shield toggles on `CustomFont` had no effect.
+
 ## [1.28.1] - 2026-12-04
 
 ### Added
